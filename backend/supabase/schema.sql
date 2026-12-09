@@ -1,0 +1,4 @@
+-- Not needed yet.
+-- Novel Studio keeps all writing in backend/.data/db.json (see backend/src/lib/db.js).
+-- Supabase is only used for sign-in, and only when its keys are set in .env.
+-- When the data moves to Supabase Postgres, the tables go here.
