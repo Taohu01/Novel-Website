@@ -1,4 +1,4 @@
-# Novel Studio
+# Kafe-The'rah
 
 A writing app for novels: chapters with a rich-text editor and autosave, characters,
 a relationship map, notes, writing stats and a Trash.

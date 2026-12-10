@@ -3,6 +3,7 @@ import icarus from '../assets/landing/icarus.png'
 import sky from '../assets/landing/sky.jpg'
 import { APP_NAME } from '../config'
 import { isGliding, prefersReducedMotion, scrollPastHero, scrollToHeroStart } from '../lib/hero'
+import MusicToggle from './MusicToggle'
 
 // The title is two lines. On scroll the first line slides left and the second
 // slides right (speed = how far, in viewport widths). Each line mixes a big
@@ -108,7 +109,7 @@ function useHeroProgress() {
 
 // Full-screen opening scene: Icarus rises, the title parts, the sky sinks,
 // then it fades to parchment where the page continues.
-// `actions` is shown in the top-right corner.
+// The name sits in the top-left corner; the theme song and `actions` in the top-right.
 export default function Hero({ actions }) {
   const { runway, stage, altitude } = useHeroProgress()
 
@@ -133,10 +134,13 @@ export default function Hero({ actions }) {
 
         <div className="hero-hud">
           <div className="absolute top-5 left-5 sm:top-7 sm:left-8">
-            <p className="text-cream">{APP_NAME}</p>
-            <p className="mt-1 opacity-60">Entry_001 · The fall</p>
+            <p className="hero-brand">{APP_NAME}</p>
+            <p className="mt-2 opacity-60">Entry_001 · The fall</p>
           </div>
-          <nav className="absolute top-4 right-4 flex items-center gap-1 sm:top-6 sm:right-7">{actions}</nav>
+          <nav className="absolute top-4 right-4 flex flex-col-reverse items-end gap-2 sm:top-6 sm:right-7 sm:flex-row sm:items-center sm:gap-3">
+            <MusicToggle tone="scene" />
+            <span className="flex items-center gap-1">{actions}</span>
+          </nav>
           <p className="hero-hint absolute bottom-6 left-5 sm:left-8">Scroll to rise ↓</p>
           <p className="absolute right-5 bottom-6 text-right sm:right-8">
             <span className="opacity-60">Altitude</span>
@@ -150,4 +154,3 @@ export default function Hero({ actions }) {
     </section>
   )
 }
-

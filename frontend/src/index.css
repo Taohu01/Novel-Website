@@ -256,6 +256,132 @@
 .hero-hud > * {
   pointer-events: auto;
 }
+.hero-brand {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.9rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--color-cream);
+}
+
+/* ---------- Theme song toggle ---------- */
+.music-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  text-align: right;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.music-toggle.is-scene {
+  color: var(--color-cream);
+}
+.music-toggle.is-scene:hover {
+  background: rgb(239 230 208 / 0.1);
+}
+.music-toggle.is-bar {
+  color: color-mix(in oklab, var(--color-muted), #cfc6b2 calc(var(--night-step) * 100%));
+  transition:
+    background-color 0.2s,
+    color 450ms ease-out;
+}
+.music-toggle.is-bar:hover {
+  background: rgb(128 120 100 / 0.12);
+}
+.music-toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.music-quote {
+  font-family: var(--font-display);
+  font-style: italic;
+  line-height: 1.25;
+  opacity: 0.85;
+  transition: opacity 0.3s;
+}
+.music-toggle.is-playing .music-quote {
+  opacity: 1;
+}
+.music-toggle.is-scene .music-quote {
+  max-width: 17rem;
+  font-size: 1rem;
+  text-shadow: 0 1px 8px rgb(20 14 8 / 0.55);
+}
+.music-toggle.is-bar .music-quote {
+  display: none;
+  color: color-mix(in oklab, var(--color-ink), var(--color-cream) calc(var(--night-step) * 100%));
+  transition:
+    opacity 0.3s,
+    color 450ms ease-out;
+  font-size: 1rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+@media (min-width: 1280px) {
+  .music-toggle.is-bar .music-quote {
+    display: inline;
+  }
+}
+@media (max-width: 639px) {
+  .music-toggle.is-scene .music-quote {
+    max-width: 12rem;
+    font-size: 0.85rem;
+  }
+}
+@media (min-width: 1024px) {
+  .music-toggle.is-scene .music-quote {
+    max-width: none;
+    white-space: nowrap;
+  }
+}
+/* Four bars: still when paused, bouncing while the song plays. */
+.music-bars {
+  order: 2;
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 16px;
+}
+.music-bars i {
+  width: 3px;
+  height: 4px;
+  border-radius: 1px;
+  background: currentColor;
+  transition: height 0.3s;
+}
+.music-toggle.is-playing .music-bars i {
+  animation: music-bounce 0.9s ease-in-out infinite alternate;
+}
+.music-toggle.is-playing .music-bars i:nth-child(2) {
+  animation-delay: -0.45s;
+}
+.music-toggle.is-playing .music-bars i:nth-child(3) {
+  animation-delay: -0.2s;
+}
+.music-toggle.is-playing .music-bars i:nth-child(4) {
+  animation-delay: -0.65s;
+}
+@keyframes music-bounce {
+  from {
+    height: 3px;
+  }
+  to {
+    height: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .music-toggle.is-playing .music-bars i {
+    animation: none;
+    height: 12px;
+  }
+}
 .hero-veil {
   position: absolute;
   inset: 0;
@@ -818,4 +944,141 @@ a.spine:focus-visible {
       transition: none;
     }
   }
+}
+
+/* ---------- Night sky (bottom of Home) ---------- */
+/* --night runs 0 → 1 as Home nears its end (set by NightSky.jsx). */
+:root {
+  --night: 0;
+  --night-step: 0;
+}
+.night-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--night);
+  background:
+    radial-gradient(ellipse 120% 70% at 50% 115%, rgb(47 95 89 / 0.45), transparent 60%),
+    linear-gradient(to bottom, #070a12, #0d1422 55%, #16202e);
+}
+.night-sky svg {
+  fill: #f3ead2;
+}
+.night-line {
+  stroke: rgb(214 232 226 / 0.32);
+  stroke-width: 1;
+}
+.night-glow {
+  fill: rgb(243 234 210 / 0.14);
+}
+.night-star {
+  fill: #fbf3dc;
+}
+.night-name {
+  fill: rgb(214 232 226 / 0.45);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-anchor: middle;
+  text-transform: uppercase;
+}
+.night-twinkle {
+  animation: night-twinkle 3.2s ease-in-out infinite alternate;
+}
+@keyframes night-twinkle {
+  to {
+    opacity: 0.15;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .night-twinkle {
+    animation: none;
+  }
+}
+
+/* The whales and clouds are multiplied onto the paper; on a night sky they would turn black, so they leave. */
+.studio-sky {
+  opacity: calc(1 - var(--night));
+}
+
+/* The menu bar dissolves into the night sky with the page: its paper and border
+   fade with --night, its text turns pale with --night-step. Off Home both stay 0. */
+.app-bar {
+  border-color: color-mix(in oklab, var(--color-line), transparent calc(var(--night) * 100%));
+  background-color: color-mix(in srgb, var(--color-paper) calc((1 - var(--night)) * 90%), transparent);
+  backdrop-filter: blur(calc((1 - var(--night)) * 8px));
+}
+.app-bar-link {
+  color: color-mix(in oklab, var(--color-muted), #cfc6b2 calc(var(--night-step) * 100%));
+  transition:
+    background-color 0.15s,
+    color 450ms ease-out;
+}
+.app-bar-link:hover {
+  background: rgb(128 120 100 / 0.12);
+  color: color-mix(in oklab, var(--color-ink), var(--color-cream) calc(var(--night-step) * 100%));
+}
+
+/* Text sitting straight on the page background turns pale as the night comes in. */
+@utility on-sky {
+  color: color-mix(in oklab, var(--color-ink), var(--color-cream) calc(var(--night-step) * 100%));
+  transition: color 450ms ease-out;
+}
+@utility on-sky-muted {
+  color: color-mix(in oklab, var(--color-muted), #cfc6b2 calc(var(--night-step) * 100%));
+  transition: color 450ms ease-out;
+}
+
+/* ---------- Whale behind the "Your shelf" heading ---------- */
+.whale-heading {
+  /* Always the night colours (cream text, dark halo): they read best over the busy picture, day or night. */
+  --night-step: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: clamp(20rem, 34vw, 30rem);
+}
+.whale-heading > :not(.whale-heading-art) {
+  position: relative;
+}
+.whale-heading-art {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 115%;
+  width: auto;
+  max-width: none;
+  translate: -50% -50%;
+  pointer-events: none;
+  user-select: none;
+  animation: whale-drift 9s ease-in-out infinite alternate;
+}
+@keyframes whale-drift {
+  from {
+    transform: translateY(-6px) rotate(-1.5deg);
+  }
+  to {
+    transform: translateY(8px) rotate(1.5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .whale-heading-art {
+    animation: none;
+  }
+}
+
+/* A halo in the background colour (paper by day, night sky after dark) drawn around each
+   letter, so text stays readable on top of a picture. Follows --night-step like .on-sky;
+   text-shadow is inherited, so it goes on the wrapper. */
+@utility sky-halo {
+  --halo: color-mix(in oklab, var(--color-paper), #0a0f1a calc(var(--night-step) * 100%));
+  text-shadow:
+    0 0 1px var(--halo),
+    0 0 2px var(--halo),
+    0 0 3px var(--halo),
+    0 0 8px var(--halo),
+    0 0 16px var(--halo),
+    0 0 28px var(--halo);
+  transition: text-shadow 450ms ease-out;
 }

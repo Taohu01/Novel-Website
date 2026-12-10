@@ -1,5 +1,6 @@
 import { ArrowRight, BookOpen, Feather, Flame, Plus, Sparkles, TrendingUp } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import whaleLilies from '../assets/studio/whale-3.webp'
 import { EmptyState, ErrorMessage, Loading } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { colorFor, formatNumber, formatWords, plural, timeAgo } from '../lib/format'
@@ -45,10 +46,10 @@ export default function Dashboard() {
     <div className="space-y-16 pb-10">
       <div className="space-y-8">
         <div>
-          <h1 className="font-serif text-2xl font-semibold sm:text-3xl">
+          <h1 className="on-sky font-serif text-2xl font-semibold sm:text-3xl">
             {greeting()}, {user.name}
           </h1>
-          <p className="mt-1 text-sm text-muted">{s.today > 0 ? `${formatWords(s.today)} written today. Keep going.` : 'Nothing written yet today.'}</p>
+          <p className="on-sky-muted mt-1 text-sm">{s.today > 0 ? `${formatWords(s.today)} written today. Keep going.` : 'Nothing written yet today.'}</p>
         </div>
 
         {s.novelCount === 0 && (
@@ -76,9 +77,9 @@ export default function Dashboard() {
 function SectionHeading({ label, title, children }) {
   return (
     <div className="text-center">
-      <p className="label">{label}</p>
-      <h2 className="mt-2 font-display text-3xl font-medium sm:text-4xl">{title}</h2>
-      {children && <p className="mt-2 font-serif text-muted italic">{children}</p>}
+      <p className="label on-sky-muted">{label}</p>
+      <h2 className="on-sky mt-2 font-display text-3xl font-medium sm:text-4xl">{title}</h2>
+      {children && <p className="on-sky-muted mt-2 font-serif italic">{children}</p>}
     </div>
   )
 }
@@ -280,9 +281,13 @@ function Bookshelf({ novels }) {
   const ghosts = GHOST_SPINES.slice(0, Math.max(1, 4 - novels.length))
   return (
     <section className="space-y-8">
-      <SectionHeading label="Bookshelf" title="Your shelf">
-        Each spine is one of your novels. It grows thicker as you write.
-      </SectionHeading>
+      {/* The heading floats over the whale; a halo in the background colour around each letter keeps it readable. */}
+      <div className="whale-heading sky-halo">
+        <img src={whaleLilies} alt="" aria-hidden="true" className="whale-heading-art" />
+        <SectionHeading label="Bookshelf" title="Your shelf">
+          Each spine is one of your novels. It grows thicker as you write.
+        </SectionHeading>
+      </div>
 
       <div className="shelf">
         <div className="shelf-books">
@@ -314,7 +319,7 @@ function Bookshelf({ novels }) {
         <div className="shelf-plank" />
       </div>
 
-      <p className="text-center text-sm text-muted">Click a spine to open the novel. The ribbon marks the one you worked on last.</p>
+      <p className="on-sky-muted text-center text-sm">Click a spine to open the novel. The ribbon marks the one you worked on last.</p>
     </section>
   )
 }
@@ -328,7 +333,7 @@ function BackToThePage({ chapters }) {
         Your latest chapters, one click from the editor.
       </SectionHeading>
       {chapters.length === 0 ? (
-        <p className="text-center text-sm text-muted">Chapters you write will show up here.</p>
+        <p className="on-sky-muted text-center text-sm">Chapters you write will show up here.</p>
       ) : (
         <ul className="grid gap-5 md:grid-cols-2">
           {chapters.map((c) => {

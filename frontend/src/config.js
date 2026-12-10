@@ -1,5 +1,5 @@
 // Product name shown in the header, page titles and the landing page. Rename freely.
-export const APP_NAME = 'Novel Studio'
+export const APP_NAME = "Kafe-The'rah"
 
 export const CHAPTER_STATUSES = [
   { value: 'planned', label: 'Planned' },
