@@ -1,5 +1,5 @@
 import { ArrowDown, BookOpen, House, LogOut, StickyNote, Trash2 } from 'lucide-react'
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { APP_NAME } from '../config'
 import { useAuth } from '../context/AuthContext'
@@ -17,15 +17,23 @@ const NAV = [
   { to: '/trash', label: 'Trash', icon: Trash2 },
 ]
 
+// The opening scene plays when the site is opened (or refreshed) on Home. Coming back to Home
+// from another page skips it: the page opens at the studio, and the scene is still above it.
+let cameFromOtherPage = false
+
 export default function AppLayout() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const isHome = pathname === '/home'
 
-  // Every page starts at the top (Home is tall, so the old position would carry over).
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [pathname])
+  // Every page starts at the top (Home is tall, so the old position would carry over);
+  // Home, when reached from another page, starts below the opening scene.
+  useLayoutEffect(() => {
+    const runway = document.querySelector('.hero-runway')
+    const skipScene = isHome && cameFromOtherPage && runway
+    window.scrollTo(0, skipScene ? runway.getBoundingClientRect().bottom + window.scrollY : 0)
+    if (!isHome) cameFromOtherPage = true
+  }, [pathname, isHome])
 
   return (
     <div className="min-h-dvh">

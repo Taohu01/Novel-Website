@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import icarus from '../assets/landing/icarus.png'
 import sky from '../assets/landing/sky.jpg'
 import { APP_NAME } from '../config'
-import { isGliding, prefersReducedMotion, scrollPastHero, scrollToHeroStart } from '../lib/hero'
+import { cancelGlide, isGliding, prefersReducedMotion, scrollPastHero, scrollToHeroStart } from '../lib/hero'
 import MusicToggle from './MusicToggle'
 
 // The title is two lines. On scroll the first line slides left and the second
@@ -17,6 +17,11 @@ const ROWS = [
 // for long: on the way down it glides on to the page content, on the way up it
 // glides back to the start of the scene.
 const AUTO_SCROLL_FROM = 0.75
+
+// Wheel travel (px) needed at the studio's top edge to go back up to the scene, and how long
+// a pause (ms) forgets the travel so far.
+const UP_NEEDED = 400
+const UP_IDLE_MS = 600
 
 // Keys that scroll the page down.
 const DOWN_KEYS = new Set(['ArrowDown', 'PageDown', 'End', ' '])
@@ -63,9 +68,35 @@ function useHeroProgress() {
       event.preventDefault()
       if (!isGliding()) scrollPastHero()
     }
+    // At the top edge of the studio, going back up to the scene takes a deliberate scroll
+    // (UP_NEEDED of wheel travel, 4 notches of a mouse wheel), so reading on and scrolling
+    // up by accident does not throw the reader back to the start.
+    let upTravel = 0
+    let lastUp = 0
+    const guardUp = (event) => {
+      if (!runway.current) return
+      const rect = runway.current.getBoundingClientRect()
+      if (rect.bottom > 1) return // still inside the scene
+      const edge = rect.bottom + window.scrollY
+      if (window.scrollY - edge > 1) {
+        // Below the edge: scroll normally, but stop at the edge instead of crossing it.
+        upTravel = 0
+        if (window.scrollY + event.deltaY < edge) {
+          event.preventDefault()
+          window.scrollTo(0, edge)
+        }
+        return
+      }
+      if (event.timeStamp - lastUp > UP_IDLE_MS) upTravel = 0
+      lastUp = event.timeStamp
+      upTravel += Math.abs(event.deltaY) * (event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? window.innerHeight : 1)
+      if (upTravel < UP_NEEDED) event.preventDefault()
+      else upTravel = 0
+    }
     const onWheel = (event) => {
       if (isGliding()) event.preventDefault()
       else if (event.deltaY > 0 && inScene()) glideDown(event)
+      else if (event.deltaY < 0) guardUp(event)
     }
     const onKey = (event) => {
       if (!DOWN_KEYS.has(event.key) || (event.key === ' ' && event.shiftKey) || isTyping(event.target)) return
@@ -95,6 +126,7 @@ function useHeroProgress() {
     window.addEventListener('touchstart', onTouchStart, { passive: true })
     window.addEventListener('touchmove', onTouchMove, { passive: false })
     return () => {
+      cancelGlide()
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
