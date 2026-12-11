@@ -23,6 +23,10 @@
   --color-cream: #efe6d0;
   --color-danger: #a8321f;
   --color-success: #3c6e4a;
+
+  /* The calendar poster: sea blue for titles, green for Sundays */
+  --color-poster-blue: #5683bb;
+  --color-poster-green: #4d9a55;
 }
 
 @layer base {
@@ -1002,6 +1006,37 @@ a.spine:focus-visible {
   opacity: calc(1 - var(--night));
 }
 
+/* Small clouds tucked on two corners of the calendar card, fully opaque. Kept inside the page
+   padding on narrow screens (a cloud past the right edge would add a horizontal scrollbar). */
+.calendar-cloud {
+  position: absolute;
+  z-index: 2;
+  max-width: none;
+  pointer-events: none;
+}
+.calendar-cloud.is-top-left {
+  top: -30px;
+  left: -10px;
+  width: 115px;
+}
+.calendar-cloud.is-bottom-right {
+  right: -10px;
+  bottom: -34px;
+  width: 154px;
+}
+@media (min-width: 640px) {
+  .calendar-cloud.is-top-left {
+    top: -44px;
+    left: -44px;
+    width: 156px;
+  }
+  .calendar-cloud.is-bottom-right {
+    right: -44px;
+    bottom: -52px;
+    width: 235px;
+  }
+}
+
 /* The menu bar dissolves into the night sky with the page: its paper and border
    fade with --night, its text turns pale with --night-step. Off Home both stay 0. */
 .app-bar {
@@ -1081,4 +1116,129 @@ a.spine:focus-visible {
     0 0 16px var(--halo),
     0 0 28px var(--halo);
   transition: text-shadow 450ms ease-out;
+}
+
+/* ---------- Fog between pages ---------- */
+/* Haze and drifting clouds cover the screen and clear again. The page change happens while it is thick. */
+.fog {
+  --fog-peak: 0.45; /* how thick the fog gets: 1 would hide the page */
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+.fog.is-nav {
+  animation: fog-veil-nav var(--fog-ms, 1500ms) ease-in-out forwards;
+}
+.fog.is-glide {
+  animation: fog-veil-glide var(--fog-ms, 2100ms) ease-in-out forwards;
+}
+@keyframes fog-veil-nav {
+  0% {
+    opacity: 0;
+  }
+  16% {
+    opacity: var(--fog-peak);
+  }
+  42% {
+    opacity: var(--fog-peak);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes fog-veil-glide {
+  0% {
+    opacity: 0;
+  }
+  38% {
+    opacity: var(--fog-peak);
+  }
+  72% {
+    opacity: var(--fog-peak);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.fog-haze {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 120% 90% at 50% 45%, rgb(240 240 238 / 0.94), rgb(222 222 219 / 0.92) 65%, rgb(200 200 197 / 0.9));
+}
+/* Haze puffs: a soft-edged blob of white or grey that drifts across. */
+.fog-puff {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+  animation: fog-drift var(--fog-ms, 1500ms) ease-in-out forwards;
+}
+.fog-puff.is-light {
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.45) 55%, rgb(255 255 255 / 0));
+}
+.fog-puff.is-grey {
+  background: radial-gradient(closest-side, rgb(168 168 166 / 0.7), rgb(168 168 166 / 0.3) 55%, rgb(168 168 166 / 0));
+}
+.fog-puff.is-a {
+  top: -22%;
+  left: -20%;
+  width: 90vw;
+  height: 60vh;
+  --from: 24vw;
+  --to: -16vw;
+}
+.fog-puff.is-b {
+  top: 8%;
+  right: -25%;
+  width: 100vw;
+  height: 55vh;
+  --from: -28vw;
+  --to: 18vw;
+}
+.fog-puff.is-c {
+  top: 32%;
+  left: -28%;
+  width: 105vw;
+  height: 60vh;
+  --from: 30vw;
+  --to: -14vw;
+}
+.fog-puff.is-d {
+  top: 52%;
+  right: -20%;
+  width: 85vw;
+  height: 50vh;
+  --from: -22vw;
+  --to: 20vw;
+}
+.fog-puff.is-e {
+  top: 66%;
+  left: -18%;
+  width: 110vw;
+  height: 55vh;
+  --from: 18vw;
+  --to: -24vw;
+}
+.fog-puff.is-f {
+  top: 30%;
+  left: 10%;
+  width: 70vw;
+  height: 45vh;
+  --from: -12vw;
+  --to: 14vw;
+}
+@keyframes fog-drift {
+  from {
+    transform: translate3d(var(--from), 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(var(--to), 0, 0) scale(1.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fog {
+    display: none;
+  }
 }

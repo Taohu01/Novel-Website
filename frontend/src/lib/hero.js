@@ -1,3 +1,5 @@
+import { playFog } from './fog'
+
 export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // How long the glide from the opening scene down to the page content takes.
@@ -41,13 +43,16 @@ const runwayEl = () => document.querySelector('.hero-runway')
 // Glides to just below the opening scene, where the page content starts.
 export function scrollPastHero() {
   const runway = runwayEl()
-  if (runway) glideTo(runway.getBoundingClientRect().bottom + window.scrollY)
+  if (!runway) return
+  playFog({ ms: GLIDE_MS + 350, kind: 'glide' }) // fog builds as the page glides, and clears on arrival
+  glideTo(runway.getBoundingClientRect().bottom + window.scrollY)
 }
 
 // Scrolls back to the start of the opening scene.
 export function scrollToHeroStart() {
   const runway = runwayEl()
   if (!runway) return
+  playFog({ ms: 1300 })
   window.scrollTo({ top: runway.getBoundingClientRect().top + window.scrollY, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
 }
 

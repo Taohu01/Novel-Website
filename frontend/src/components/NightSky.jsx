@@ -1,12 +1,13 @@
 import { useEffect } from 'react'
 import { CONSTELLATIONS, project } from '../lib/constellations'
 
-// Over the last stretch of Home the page turns to night and real constellations come out.
+// Down the page, from the middle of the calendar (marked `data-night-from`), Home turns to night
+// and real constellations come out.
 // Progress is written to `--night` on <html> (0 = day, 1 = full night); `--night-step` is 0 or 1
 // and tells text sitting on the background (`.on-sky`, `.sky-halo`) which colours to use.
 const FIGURES = CONSTELLATIONS.map((c) => ({ ...c, points: project(c) }))
 
-// How far from the bottom (in screens) the night starts to fall.
+// How many screens of scrolling it takes to go from day to full night.
 const FADE_SCREENS = 0.7
 
 // Faint scattered stars from a fixed seed, so the sky looks the same on every visit.
@@ -25,8 +26,17 @@ export default function NightSky() {
     let frame = 0
     function measure() {
       frame = 0
+      const fade = window.innerHeight * FADE_SCREENS
+      // Night falls over the last stretch of the page...
       const left = root.scrollHeight - (window.scrollY + window.innerHeight)
-      const t = Math.min(1, Math.max(0, 1 - left / (window.innerHeight * FADE_SCREENS)))
+      let progress = 1 - left / fade
+      // ...but starts earlier: once the middle of the screen passes the middle of the marked element.
+      const marker = document.querySelector('[data-night-from]')
+      if (marker) {
+        const rect = marker.getBoundingClientRect()
+        progress = Math.max(progress, (window.innerHeight / 2 - (rect.top + rect.height / 2)) / fade)
+      }
+      const t = Math.min(1, Math.max(0, progress))
       const night = t * t * (3 - 2 * t)
       root.style.setProperty('--night', night.toFixed(3))
       // Text flips from dark to light in one step: a half-way grey would be unreadable.
@@ -38,7 +48,11 @@ export default function NightSky() {
     measure()
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule)
+    // The page grows when its data arrives; measure again then, not only on scroll.
+    const resizeObserver = new ResizeObserver(schedule)
+    resizeObserver.observe(document.body)
     return () => {
+      resizeObserver.disconnect()
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)

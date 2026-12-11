@@ -1,5 +1,8 @@
-import { ArrowRight, BookOpen, Feather, Flame, Plus, Sparkles, TrendingUp } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarDays, ChevronLeft, ChevronRight, Feather, Flame, Plus, Sparkles, TrendingUp } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import cloud1 from '../assets/studio/cloud-1.png'
+import cloud2 from '../assets/studio/cloud-2.png'
 import whaleLilies from '../assets/studio/whale-3.webp'
 import { EmptyState, ErrorMessage, Loading } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
@@ -162,6 +165,7 @@ function WritingDesk({ s }) {
 
         <Level words={s.lifetimeWords} />
         <Activity history={s.history} />
+        <WritingCalendar days={s.writtenDays ?? s.history} />
       </div>
     </section>
   )
@@ -262,6 +266,112 @@ function Activity({ history }) {
         <span>{fmt.format(new Date(history[0].date))}</span>
         <span>Today</span>
       </div>
+    </div>
+  )
+}
+
+// The calendar, one month at a time, in the style of a wall-calendar poster: a sea-blue month
+// title with a sticker beside it, green Sundays. A day with writing gets a blue disc, darker the
+// closer the day came to the daily goal.
+const STICKER_FILES = import.meta.glob('../assets/calendar/*.png', { eager: true, import: 'default' })
+const MONTH_STICKERS = ['jellyfish', 'shell-conch', 'shark', 'manta', 'starfish', 'scallop', 'whale-small', 'coral', 'pearl-shell', 'spiral', 'whale-shark', 'fish-blue']
+const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
+const DISCS = [
+  { from: 1, className: 'bg-poster-blue text-white' },
+  { from: 0.5, className: 'bg-poster-blue/60 text-white' },
+  { from: 0, className: 'bg-poster-blue/25 text-ink' },
+]
+const currentDate = () => new Date()
+
+function WritingCalendar({ days }) {
+  const [offset, setOffset] = useState(0) // months away from the current one
+  const today = currentDate()
+  const view = new Date(today.getFullYear(), today.getMonth() + offset, 1)
+  const year = view.getFullYear()
+  const month = view.getMonth()
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const leading = view.getDay() // blank cells before the 1st, weeks start on Sunday
+  const wordsByDate = new Map(days.map((d) => [d.date, d.words]))
+  const dateOf = (day) => `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  const cells = Array.from({ length: daysInMonth }, (_, i) => ({ day: i + 1, words: wordsByDate.get(dateOf(i + 1)) ?? 0 }))
+  const writtenDays = cells.filter((c) => c.words > 0).length
+  const monthWords = cells.reduce((sum, c) => sum + c.words, 0)
+  const isFuture = (day) => offset > 0 || (offset === 0 && day > today.getDate())
+  const sticker = STICKER_FILES[`../assets/calendar/${MONTH_STICKERS[month]}.png`]
+
+  return (
+    <div data-night-from className="relative mx-auto w-full max-w-[34rem] lg:col-span-4">
+      <img src={cloud1} alt="" aria-hidden="true" className="calendar-cloud is-top-left" />
+      {/* The extra top padding keeps the heading clear of the cloud on the corner. */}
+      <div className="card relative p-5 pt-10 pb-10 sm:p-6 sm:pt-12 sm:pb-14">
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle icon={CalendarDays}>Calendar</CardTitle>
+          <div className="flex items-center gap-1">
+            {offset !== 0 && (
+              <button onClick={() => setOffset(0)} className="btn btn-secondary px-3 py-1 text-xs">
+                Today
+              </button>
+            )}
+            <button onClick={() => setOffset((o) => o - 1)} className="btn-icon" title="Previous month" aria-label="Previous month">
+              <ChevronLeft size={18} />
+            </button>
+            <button onClick={() => setOffset((o) => o + 1)} className="btn-icon" title="Next month" aria-label="Next month">
+              <ChevronRight size={18} />
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-5 w-full">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h3 className="text-3xl leading-none font-extrabold tracking-wide text-poster-blue uppercase sm:text-4xl">{monthName.format(view)}</h3>
+              <p className="mt-2 text-xs text-muted">
+                {year} · {plural(writtenDays, 'day')} written · {formatWords(monthWords)}
+              </p>
+            </div>
+            {sticker && <img src={sticker} alt="" aria-hidden="true" className="h-14 w-auto object-contain sm:h-16" />}
+          </div>
+
+          <div className="mt-4 grid grid-cols-7 text-center text-[11px] font-bold tracking-wide">
+            {WEEKDAYS.map((name, i) => (
+              <span key={name} className={i === 0 ? 'text-poster-green' : 'text-poster-blue'}>
+                {name}
+              </span>
+            ))}
+          </div>
+          <div role="img" aria-label={`${monthName.format(view)} ${year}: ${plural(writtenDays, 'day')} with writing`} className="mt-1 grid grid-cols-7 gap-y-1 text-center">
+            {Array.from({ length: leading }, (_, i) => (
+              <span key={`blank-${i}`} />
+            ))}
+            {cells.map(({ day, words }) => {
+              const sunday = (leading + day - 1) % 7 === 0
+              const disc = words > 0 ? DISCS.find((d) => words / DAILY_GOAL >= d.from) : null
+              const isToday = offset === 0 && day === today.getDate()
+              return (
+                <span key={day} className="flex h-10 items-center justify-center">
+                  <span
+                    title={isFuture(day) ? undefined : `${monthName.format(view)} ${day}: ${formatWords(words)}`}
+                    className={`flex size-8 items-center justify-center rounded-full text-sm tabular-nums ${
+                      disc ? disc.className : isFuture(day) ? 'text-faint' : sunday ? 'text-poster-green' : 'text-muted'
+                    } ${isToday ? 'ring-2 ring-ember ring-offset-2 ring-offset-surface' : ''}`}
+                  >
+                    {day}
+                  </span>
+                </span>
+              )
+            })}
+          </div>
+          <div className="mt-3 flex items-center gap-1.5 text-xs text-faint">
+            <span>Less</span>
+            <span className="size-3 rounded-full border border-line" />
+            <span className="size-3 rounded-full bg-poster-blue/25" />
+            <span className="size-3 rounded-full bg-poster-blue/60" />
+            <span className="size-3 rounded-full bg-poster-blue" />
+            <span>More · goal {formatNumber(DAILY_GOAL)} words</span>
+          </div>
+        </div>
+      </div>
+      <img src={cloud2} alt="" aria-hidden="true" className="calendar-cloud is-bottom-right" />
     </div>
   )
 }
