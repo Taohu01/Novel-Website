@@ -17,10 +17,20 @@ const NAV = [
   { to: '/trash', label: 'Trash', icon: Trash2 },
 ]
 
+// The opening scene belongs to the page load: it plays when the site is opened (or refreshed)
+// on Home, not when the writer comes back to Home from another page.
+let heroAvailable = ['/', '/home'].includes(window.location.pathname)
+
 export default function AppLayout() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const isHome = pathname === '/home'
+  const showHero = isHome && heroAvailable
+
+  // Once the writer leaves Home, the scene is used up until the next page load.
+  useEffect(() => {
+    if (!isHome) heroAvailable = false
+  }, [isHome])
 
   // Every page starts at the top (Home is tall, so the old position would carry over).
   useEffect(() => {
@@ -30,7 +40,7 @@ export default function AppLayout() {
   return (
     <div className="min-h-dvh">
       {/* Home opens with the full-screen scene; the studio continues right below it. */}
-      {isHome && (
+      {showHero && (
         <Hero
           actions={
             <button onClick={scrollPastHero} className={heroButton}>

@@ -7,7 +7,14 @@ export const GLIDE_MS = 1750
 const easeIn = (t) => t * t * t
 
 let gliding = false
+let glideFrame = 0
 export const isGliding = () => gliding
+
+// Stops a glide that is under way (the scene it belonged to is gone).
+export function cancelGlide() {
+  cancelAnimationFrame(glideFrame)
+  gliding = false
+}
 
 // Scrolls the window to `top` over `duration` ms with an ease-in curve.
 // Our own animation (not the browser's smooth scroll) so the timing and curve are exact.
@@ -23,10 +30,10 @@ export function glideTo(top, duration = GLIDE_MS) {
   const step = (now) => {
     const t = Math.min(1, (now - start) / duration)
     window.scrollTo(0, from + distance * easeIn(t))
-    if (t < 1) requestAnimationFrame(step)
+    if (t < 1) glideFrame = requestAnimationFrame(step)
     else gliding = false
   }
-  requestAnimationFrame(step)
+  glideFrame = requestAnimationFrame(step)
 }
 
 const runwayEl = () => document.querySelector('.hero-runway')

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import icarus from '../assets/landing/icarus.png'
 import sky from '../assets/landing/sky.jpg'
 import { APP_NAME } from '../config'
-import { isGliding, prefersReducedMotion, scrollPastHero, scrollToHeroStart } from '../lib/hero'
+import { cancelGlide, isGliding, prefersReducedMotion, scrollPastHero, scrollToHeroStart } from '../lib/hero'
 import MusicToggle from './MusicToggle'
 
 // The title is two lines. On scroll the first line slides left and the second
@@ -95,6 +95,7 @@ function useHeroProgress() {
     window.addEventListener('touchstart', onTouchStart, { passive: true })
     window.addEventListener('touchmove', onTouchMove, { passive: false })
     return () => {
+      cancelGlide()
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
