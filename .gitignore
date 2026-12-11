@@ -4,6 +4,3 @@ dist/
 .env
 .env.local
 *.log
-
-# Genre wallpapers saved from Pinterest: other people's artwork, keep them out of git
-frontend/public/genres/

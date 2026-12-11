@@ -1,0 +1,200 @@
+{
+ "action": {
+  "ratio": 0.563,
+  "images": [
+   "action-1.jpg",
+   "action-2.jpg",
+   "action-3.jpg",
+   "action-4.jpg",
+   "action-5.jpg",
+   "action-6.jpg"
+  ]
+ },
+ "adventure": {
+  "ratio": 1.778,
+  "images": [
+   "adventure-1.jpg",
+   "adventure-2.jpg",
+   "adventure-3.jpg",
+   "adventure-4.jpg",
+   "adventure-5.jpg",
+   "adventure-6.jpg"
+  ]
+ },
+ "boys-love": {
+  "ratio": 0.683,
+  "images": [
+   "boys-love-1.jpg",
+   "boys-love-2.jpg",
+   "boys-love-3.jpg",
+   "boys-love-4.jpg",
+   "boys-love-5.jpg",
+   "boys-love-6.jpg"
+  ]
+ },
+ "comedy": {
+  "ratio": 1.791,
+  "images": [
+   "comedy-1.jpg",
+   "comedy-2.jpg",
+   "comedy-3.jpg",
+   "comedy-4.jpg",
+   "comedy-5.jpg",
+   "comedy-6.jpg"
+  ]
+ },
+ "drama": {
+  "ratio": 1.778,
+  "images": [
+   "drama-1.jpg",
+   "drama-2.jpg",
+   "drama-3.jpg",
+   "drama-4.jpg",
+   "drama-5.jpg",
+   "drama-6.jpg"
+  ]
+ },
+ "fan-fiction": {
+  "ratio": 0.43,
+  "images": [
+   "fan-fiction-1.jpg",
+   "fan-fiction-2.jpg",
+   "fan-fiction-3.jpg",
+   "fan-fiction-4.jpg",
+   "fan-fiction-5.jpg",
+   "fan-fiction-6.jpg"
+  ]
+ },
+ "fantasy": {
+  "ratio": 1.784,
+  "images": [
+   "fantasy-1.jpg",
+   "fantasy-2.jpg",
+   "fantasy-3.jpg",
+   "fantasy-4.jpg",
+   "fantasy-5.jpg",
+   "fantasy-6.jpg"
+  ]
+ },
+ "girls-love": {
+  "ratio": 1.479,
+  "images": [
+   "girls-love-1.jpg",
+   "girls-love-2.jpg",
+   "girls-love-3.jpg",
+   "girls-love-4.jpg",
+   "girls-love-5.jpg",
+   "girls-love-6.jpg"
+  ]
+ },
+ "historical": {
+  "ratio": 1.778,
+  "images": [
+   "historical-1.jpg",
+   "historical-2.jpg",
+   "historical-3.jpg",
+   "historical-4.jpg",
+   "historical-5.jpg",
+   "historical-6.jpg"
+  ]
+ },
+ "horror": {
+  "ratio": 1.793,
+  "images": [
+   "horror-1.jpg",
+   "horror-2.jpg",
+   "horror-3.jpg",
+   "horror-4.jpg",
+   "horror-5.jpg",
+   "horror-6.jpg"
+  ]
+ },
+ "mystery": {
+  "ratio": 1.47,
+  "images": [
+   "mystery-1.jpg",
+   "mystery-2.jpg",
+   "mystery-3.jpg",
+   "mystery-4.jpg",
+   "mystery-5.jpg",
+   "mystery-6.jpg"
+  ]
+ },
+ "other": {
+  "ratio": 1.784,
+  "images": [
+   "other-1.jpg",
+   "other-2.jpg",
+   "other-3.jpg",
+   "other-4.jpg",
+   "other-5.jpg",
+   "other-6.jpg"
+  ]
+ },
+ "poetry": {
+  "ratio": 1.544,
+  "images": [
+   "poetry-1.jpg",
+   "poetry-2.jpg",
+   "poetry-3.jpg",
+   "poetry-4.jpg",
+   "poetry-5.jpg",
+   "poetry-6.jpg"
+  ]
+ },
+ "romance": {
+  "ratio": 1.779,
+  "images": [
+   "romance-1.jpg",
+   "romance-2.jpg",
+   "romance-3.jpg",
+   "romance-4.jpg",
+   "romance-5.jpg",
+   "romance-6.jpg"
+  ]
+ },
+ "science-fiction": {
+  "ratio": 0.451,
+  "images": [
+   "science-fiction-1.jpg",
+   "science-fiction-2.jpg",
+   "science-fiction-3.jpg",
+   "science-fiction-4.jpg",
+   "science-fiction-5.jpg",
+   "science-fiction-6.jpg"
+  ]
+ },
+ "slice-of-life": {
+  "ratio": 1.775,
+  "images": [
+   "slice-of-life-1.jpg",
+   "slice-of-life-2.jpg",
+   "slice-of-life-3.jpg",
+   "slice-of-life-4.jpg",
+   "slice-of-life-5.jpg",
+   "slice-of-life-6.jpg"
+  ]
+ },
+ "thriller": {
+  "ratio": 1.78,
+  "images": [
+   "thriller-1.jpg",
+   "thriller-2.jpg",
+   "thriller-3.jpg",
+   "thriller-4.jpg",
+   "thriller-5.jpg",
+   "thriller-6.jpg"
+  ]
+ },
+ "young-adult": {
+  "ratio": 0.425,
+  "images": [
+   "young-adult-1.jpg",
+   "young-adult-2.jpg",
+   "young-adult-3.jpg",
+   "young-adult-4.jpg",
+   "young-adult-5.jpg",
+   "young-adult-6.jpg"
+  ]
+ }
+}
