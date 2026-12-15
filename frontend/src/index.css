@@ -24,9 +24,12 @@
   --color-danger: #a8321f;
   --color-success: #3c6e4a;
 
-  /* The calendar poster: sea blue for titles, green for Sundays */
-  --color-poster-blue: #5683bb;
-  --color-poster-green: #4d9a55;
+  /* The diary calendar (after coffeelings): terracotta panel, coffee roasts from light to dark */
+  --color-coffee-cream: #fbeee0;
+  --color-coffee-tan: #dea78b;
+  --color-coffee-mid: #b5694f;
+  --color-coffee-deep: #7d4030;
+  --color-coffee-ink: #4f2519;
 }
 
 @layer base {
@@ -1004,6 +1007,14 @@ a.spine:focus-visible {
 /* The whales and clouds are multiplied onto the paper; on a night sky they would turn black, so they leave. */
 .studio-sky {
   opacity: calc(1 - var(--night));
+}
+
+.coffee-panel {
+  background: linear-gradient(165deg, #e3ae92, #cf8d70);
+  border-color: rgb(79 37 25 / 0.22);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.2),
+    0 12px 32px -18px rgb(79 37 25 / 0.6);
 }
 
 /* Small clouds tucked on two corners of the calendar card, fully opaque. Kept inside the page

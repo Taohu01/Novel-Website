@@ -135,6 +135,38 @@ test('character sheet: defaults, saving, validation', async () => {
   assert.equal((await call('PATCH', `/characters/${c.id}`, { sheet: badGroup }, token)).status, 400)
 })
 
+test('diary: one line per day, replacing, clearing, validation, private', async () => {
+  const token = await register('diary@example.com')
+  const other = await register('someone-else@example.com')
+  assert.deepEqual((await call('GET', '/diary', null, token)).body, [])
+
+  const saved = await call('PUT', '/diary/2026-12-11', { text: '  หมูกระทะ  ' }, token)
+  assert.equal(saved.status, 200)
+  assert.deepEqual(saved.body, { date: '2026-12-11', text: 'หมูกระทะ' })
+  await call('PUT', '/diary/2026-12-03', { text: 'Movie, ramen' }, token)
+  await call('PUT', '/diary/2026-12-11', { text: 'Hotpot' }, token) // replaces the day's line
+  assert.deepEqual((await call('GET', '/diary', null, token)).body, [
+    { date: '2026-12-03', text: 'Movie, ramen' },
+    { date: '2026-12-11', text: 'Hotpot' },
+  ])
+
+  assert.equal((await call('PUT', '/diary/2026-12-11', { text: '   ' }, token)).status, 204, 'an empty line clears the day')
+  assert.equal((await call('GET', '/diary', null, token)).body.length, 1)
+
+  for (const [date, body] of [
+    ['tomorrow', { text: 'x' }],
+    ['2026-02-31', { text: 'x' }],
+    ['2026-12-11', { text: 'x'.repeat(121) }],
+    ['2026-12-11', {}],
+    ['2026-12-11', { text: 5 }],
+  ]) {
+    assert.equal((await call('PUT', `/diary/${date}`, body, token)).status, 400, JSON.stringify([date, body]))
+  }
+
+  assert.deepEqual((await call('GET', '/diary', null, other)).body, [], 'other users see nothing')
+  assert.equal((await call('GET', '/diary')).status, 401)
+})
+
 test('characters, relations, notes', async () => {
   const token = await register('chars@example.com')
   const novel = (await call('POST', '/novels', { title: 'N' }, token)).body
