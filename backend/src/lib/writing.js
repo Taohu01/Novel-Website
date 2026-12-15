@@ -46,8 +46,5 @@ export function writingStats(userId, days = 30) {
     if (date.startsWith(month)) monthWords += words
   }
 
-  // Every day with words, for the month-by-month calendar.
-  const writtenDays = [...byDate].map(([date, words]) => ({ date, words }))
-
-  return { today: byDate.get(localDate()) ?? 0, streak, history, writtenDays, lifetimeWords, monthWords }
+  return { today: byDate.get(localDate()) ?? 0, streak, history, lifetimeWords, monthWords }
 }
