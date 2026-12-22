@@ -58,7 +58,8 @@ const localAuth = {
       tokenStore.set(null)
       return null
     }
-    if (!res.ok) throw new Error(`The server answered ${res.status}.`)
+    // The dev server answers 500 for the API while the backend is still starting.
+    if (!res.ok) throw new Error('The server is not ready yet. Trying again…')
     return res.json()
   },
   async getToken() {

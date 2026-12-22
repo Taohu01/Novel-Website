@@ -51,6 +51,7 @@ export default function App() {
           <Route path="settings" element={<NovelSettings />} />
         </Route>
         <Route path="/notes" element={<GlobalNotes />} />
+        <Route path="/table" element={<Navigate to="/notes" replace />} /> {/* the tables moved onto the notes page */}
         <Route path="/trash" element={<Trash />} />
       </Route>
 

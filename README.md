@@ -1,7 +1,7 @@
 # Kafe-The'rah
 
 A writing app for novels: chapters with a rich-text editor and autosave, characters,
-a relationship map, notes, writing stats and a Trash.
+a relationship map, notes and a free-form board, writing stats and a Trash.
 
 | Layer | Choice |
 | --- | --- |
@@ -35,9 +35,9 @@ Work written without sign-in stays with the built-in owner; it is not moved into
 ## Where the data lives
 
 ```
-backend/.data/db.json          all accounts, novels, chapters, characters, notes, history
+backend/.data/db.json          all accounts, novels, chapters, characters, notes, the board, history
 backend/.data/db.backup.json   copy of db.json taken each time the server starts
-backend/.data/uploads/         uploaded pictures (covers, character portraits)
+backend/.data/uploads/         uploaded pictures (covers, character portraits, pictures on the board)
 ```
 
 - To back up: stop the backend and copy the whole `backend/.data` folder.
@@ -55,9 +55,41 @@ backend/.data/uploads/         uploaded pictures (covers, character portraits)
 - **Version history**: a snapshot every 10 minutes while writing, plus manual "Save version". Preview or restore any of the last 50; restoring keeps a "Before restore" copy.
 - **Characters**: picture, role, one-line summary, and profile fields you can add, rename and reorder.
 - **Relationships**: a map of characters. Drag nodes around. Connect two characters by dragging between their dots or with the form. Click a line to rename it or remove it.
-- **Notes**: global notes or per-novel notes, pin, search.
+- **Notes**: global notes or per-novel notes, pin, search. On `/notes` they are under "List"; a link to one note (`?note=<id>`) opens it there.
+- **Board** (the default view of `/notes`): a free-form board, one per person.
+  - On the page it is a small read-only picture of everything on it. Press it to open the board over the whole screen; Esc, the Close button or the browser's Back button close it.
+  - Elements: sticky notes, plain text, shapes (rectangle, rounded, ellipse, diamond), frames (what sits inside a frame moves with it), pictures, and connectors with an optional arrow head and label.
+  - Add with the tools (press a tool, then the board; press the tool twice to put it in the middle), or double-click the empty board for a sticky note. Pictures: the picture tool, drop files on the board, or paste.
+  - Mouse: drag on the empty board to select, the wheel moves the view, Ctrl + wheel zooms, Space + drag or the middle button pans. Touch: one finger moves the view, two zoom.
+  - Keys: Del, Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y, Ctrl+C / X / V, Ctrl+D (duplicate), Ctrl+A, arrows (Shift for bigger steps), Enter or just typing to write in the selected element, Esc.
+  - Saved as a whole with a revision number. If another tab saved in between, nothing is overwritten: you choose which copy to keep. Work that could not be saved is kept in the browser until it can be.
+  - Limits: 500 elements, 500 connectors, 2,000 characters in one element. A picture deleted from the board stays in `uploads/`, like a replaced cover.
 - **Home**: words today, day streak, last 30 days, continue writing.
+- **Diary and money** (on the Notes page, under the notes):
+  - Diary calendar: one short line a day, counted per month.
+  - Budget: income minus housing and debt, split by percentage into monthly and daily amounts.
+  - Net worth: assets by group with their shares, and sources of income. The figures are kept only in the database.
+  - วิเคราะห์ (analysis): what the two tables add up to (left over, debt against income, monthly spending, months the cash lasts, cash against investments), and a model running on this computer that explains it in Thai and answers questions about it. See "AI analysis" below.
 - **Trash**: deleted novels, chapters, characters and notes can be restored for 30 days, then they are removed for good.
+
+## AI analysis (optional, free, on this computer)
+
+The analysis panel on `/notes` works without any AI: every figure is worked out by plain code in `frontend/src/lib/money.js`.
+To have the figures explained in Thai, and to ask questions about them, install [Ollama](https://ollama.com) and download a model once:
+
+```
+ollama run qwen3.5:9b-q4_K_M
+```
+
+Then press "ตรวจอีกครั้ง" on the panel. Any chat model installed in Ollama can be picked there.
+
+- The browser only talks to this app's backend; the backend talks to Ollama at `OLLAMA_URL` (default `http://127.0.0.1:11434`, set in `backend/.env`).
+- The model is given finished figures and asked to explain them. It is told not to do sums, and its reasoning text is never shown.
+- The chat under the explanation sends each question with the figures as they are at that moment, plus the last few exchanges (older ones are left out to fit a small model). There the model may work out a new number, but is told to show its working; small models get arithmetic wrong, so check it.
+- The conversation is not stored on the server. The browser keeps it for the open tab only (`sessionStorage`); "ล้างแชท" or closing the tab removes it.
+- With the default address nothing leaves this computer. If `OLLAMA_URL` points at another machine, or a cloud model is picked, the panel says so instead.
+- `OLLAMA_TIMEOUT_SECONDS` (default 120) is how long Ollama may stay silent before the request is given up. Loading a model for the first time is slow.
+- The answer can be wrong and is not investment advice.
 
 ## Layout
 
@@ -70,11 +102,13 @@ backend/src/
   lib/words.js           word counting (Intl.Segmenter, works for Thai)
   lib/writing.js         daily word log and streak
   middleware/auth.js     local sessions or Supabase tokens
-  routes/                auth, novels, chapters, characters, relations, notes, trash, stats, media
-backend/test/api.test.js end-to-end API tests (npm test)
+  routes/                auth, novels, chapters, characters, relations, notes, board, diary, money, analysis, trash, stats, media
+backend/test/            end-to-end API tests (npm test); fake-ollama.js stands in for Ollama; the board's and the money
+                         panel's own logic (frontend/src/lib) is tested from here too
 frontend/src/
-  lib/                   api client, auth, autosave hook, formatting
+  lib/                   api client, auth, autosave hook, formatting; board.js is the board's logic and limits
   components/            layout, editor, shared UI
+  components/board/      the board: Board.jsx (loading, saving, the small view), BoardEditor.jsx (full screen), ElementNode.jsx
   pages/                 one file per screen
 ```
 
@@ -102,6 +136,11 @@ With sign-in off, no token is needed. With sign-in on, all routes except `/api/h
 | PATCH / DELETE | `/api/relations/:id` | rename / remove |
 | GET / POST | `/api/notes` | list (`?novelId=` to filter) / add |
 | GET / PATCH / DELETE | `/api/notes/:id` | read / edit / move to Trash |
+| GET / PUT | `/api/money` | the budget and net worth tables, read and saved as one document |
+| GET | `/api/board` | the board: `{ rev, elements, connectors }` (`rev` 0 and empty before the first save) |
+| PUT | `/api/board` | save the whole board `{ rev, elements, connectors }` -> `{ rev }`; `rev` must be the one it was loaded with, otherwise 409 `{ error, rev }` and nothing changes |
+| GET | `/api/analysis/status` | is Ollama running, which models it has, and whether the figures stay on this computer |
+| POST | `/api/analysis/explain` | `{ model, facts }` -> the explanation, streamed as one JSON object per line (`start`, `thinking`, `text`, `done`, `error`) |
 | GET | `/api/trash` | what is in the Trash |
 | POST | `/api/trash/:type/:id/restore` | restore (`type` = novel, chapter, character, note) |
 | DELETE | `/api/trash/:type/:id` · `/api/trash` | delete one / empty the Trash |
@@ -114,7 +153,8 @@ With sign-in off, no token is needed. With sign-in on, all routes except `/api/h
 cd backend && npm test
 ```
 
-The tests start their own servers (ports 4198 and 4199) with temporary data folders, so they never touch your real data.
+The tests start their own servers (ports 4196 to 4199) with temporary data folders, so they never touch your real data.
+The analysis tests use a stand-in for Ollama, so no model needs to be installed.
 They cover both modes: no sign-in, and accounts switched on.
 
 ## Switching to online services later

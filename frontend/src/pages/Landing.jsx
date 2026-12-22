@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import Hero from '../components/Hero'
-import { Loading } from '../components/ui'
+import { ErrorMessage, Loading } from '../components/ui'
 import { APP_NAME } from '../config'
 import { useAuth } from '../context/AuthContext'
 import { heroButton } from '../lib/hero'
@@ -16,8 +16,15 @@ const ENTRIES = [
 // Signed-in writers (and everyone while sign-in is off) get the same opening
 // scene on top of their Home page instead, so this page is for visitors only.
 export default function Landing() {
-  const { user, loading } = useAuth()
+  const { user, loading, error, retry } = useAuth()
   if (loading) return <Loading />
+  // Without an answer from the server nobody knows yet whether this is a visitor.
+  if (error)
+    return (
+      <div className="mx-auto max-w-md px-4 py-16">
+        <ErrorMessage message={error} onRetry={retry} />
+      </div>
+    )
   if (user) return <Navigate to="/home" replace />
 
   const start = { to: '/signup', label: 'Start writing' }

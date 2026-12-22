@@ -25,7 +25,10 @@ async function request(method, path, body) {
 
   if (res.status === 401 && token) auth.expire()
   const json = res.status === 204 ? null : await res.json().catch(() => null)
-  if (!res.ok) throw new Error(json?.error || `Request failed (${res.status})`)
+  if (!res.ok) {
+    // The status and the answer travel with the error, for callers that act on them (the board's 409).
+    throw Object.assign(new Error(json?.error || `Request failed (${res.status})`), { status: res.status, data: json })
+  }
   return json
 }
 

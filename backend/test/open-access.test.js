@@ -1,6 +1,7 @@
 // Default mode: no sign-in, one owner account, reachable only from this computer.
 import assert from 'node:assert/strict'
 import os from 'node:os'
+import http from 'node:http'
 import { after, before, test } from 'node:test'
 import { startServer } from './server.js'
 
@@ -54,4 +55,15 @@ test('only reachable from this computer', async () => {
   if (!lan) return // no network card to try from
   const port = new URL(BASE).port
   await assert.rejects(fetch(`http://${lan.address}:${port}/api/health`, { signal: AbortSignal.timeout(3000) }))
+})
+
+test('refuses requests made under another host name (DNS rebinding)', async () => {
+  const status = (host) =>
+    new Promise((resolve, reject) => {
+      http.get(BASE + '/money', { headers: { host } }, (res) => resolve(res.resume().statusCode)).on('error', reject)
+    })
+  assert.equal(await status('localhost:5173'), 200)
+  assert.equal(await status('127.0.0.1:4000'), 200)
+  assert.equal(await status('evil.example:4000'), 403)
+  assert.equal(await status('192.168.1.20:5173'), 403)
 })

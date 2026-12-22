@@ -1,6 +1,7 @@
-import { ArrowLeft, Pin, PinOff, Plus, Search, StickyNote, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowLeft, LayoutDashboard, List, Pin, PinOff, Plus, Search, StickyNote, Trash2 } from 'lucide-react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
+import DiaryAndMoney from '../components/DiaryAndMoney'
 import RichEditor from '../components/RichEditor'
 import SaveStatus from '../components/SaveStatus'
 import { EmptyState, ErrorMessage, Loading, PageHeader } from '../components/ui'
@@ -11,12 +12,59 @@ import { useApi } from '../lib/useApi'
 import { useAutosave } from '../lib/useAutosave'
 import { htmlToText } from '../lib/words'
 
-// /notes: every note, including those that belong to a novel.
+// The board pulls in the graph library; load it only here.
+const Board = lazy(() => import('../components/board/Board'))
+
+const VIEWS = [
+  { value: 'board', label: 'Board', icon: LayoutDashboard },
+  { value: 'list', label: 'List', icon: List },
+]
+
+// /notes: the board, or the list of every note (including those that belong to a novel), then the diary and the money tables.
+// A link to one note (?note=<id>) always opens the list.
 export function GlobalNotes() {
+  const [params, setParams] = useSearchParams()
+  const [chosen, setChosen] = useState('board')
+  const view = params.get('note') ? 'list' : chosen
+
+  function show(next) {
+    setChosen(next)
+    if (params.get('note')) setParams({}, { replace: true })
+  }
+
   return (
     <>
-      <PageHeader title="Notes" description="Ideas, research and anything else. Link a note to a novel to see it there too." />
-      <NotesWorkspace />
+      <PageHeader
+        title="Notes"
+        description="Ideas, research and anything else. Link a note to a novel to see it there too."
+        actions={
+          <div role="group" aria-label="View" className="flex rounded-lg border border-line bg-surface p-0.5">
+            {VIEWS.map(({ value, label, icon: Icon }) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => show(value)}
+                aria-pressed={view === value}
+                className={`flex min-h-10 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors sm:min-h-8 ${
+                  view === value ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'
+                }`}
+              >
+                <Icon size={15} /> {label}
+              </button>
+            ))}
+          </div>
+        }
+      />
+      {view === 'board' ? (
+        <Suspense fallback={<Loading />}>
+          <Board />
+        </Suspense>
+      ) : (
+        <NotesWorkspace />
+      )}
+      <div className="mt-12">
+        <DiaryAndMoney />
+      </div>
     </>
   )
 }
@@ -149,7 +197,7 @@ function NoteEditor({ note, novels, onChange, onDelete, onBack }) {
   const autosave = useAutosave(async (patch) => onChange(await api.patch(`/notes/${note.id}`, patch)), 800)
 
   function update(patch) {
-    onChange({ ...patch, updatedAt: new Date().toISOString() })
+    onChange({ id: note.id, ...patch, updatedAt: new Date().toISOString() })
     autosave.schedule(patch)
   }
 
@@ -184,7 +232,9 @@ function NoteEditor({ note, novels, onChange, onDelete, onBack }) {
           aria-label={note.pinned ? 'Unpin note' : 'Pin note'}
           title={note.pinned ? 'Unpin' : 'Pin to top'}
         >
-          {note.pinned ? <PinOff size={18} /> : <Pin size={18} />}
+          <span key={note.pinned ? 'on' : 'off'} className="icon-in">
+            {note.pinned ? <PinOff size={18} /> : <Pin size={18} />}
+          </span>
         </button>
         <button onClick={onDelete} className="btn-icon hover:text-danger" aria-label="Delete note" title="Move to Trash">
           <Trash2 size={18} />

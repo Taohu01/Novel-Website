@@ -1,0 +1,588 @@
+/* The board on /notes (components/board). Loaded with the board itself, so other pages do not carry it.
+   Colours come from the --color-note-* tokens in index.css; timings from its "Motion" section. */
+
+.board {
+  --board-edge: color-mix(in oklab, var(--color-muted) 80%, var(--color-paper));
+}
+.board [data-color='butter'] {
+  --fill: var(--color-note-butter);
+}
+.board [data-color='peach'] {
+  --fill: var(--color-note-peach);
+}
+.board [data-color='rose'] {
+  --fill: var(--color-note-rose);
+}
+.board [data-color='mint'] {
+  --fill: var(--color-note-mint);
+}
+.board [data-color='sky'] {
+  --fill: var(--color-note-sky);
+}
+.board [data-color='lilac'] {
+  --fill: var(--color-note-lilac);
+}
+.board [data-color='sand'] {
+  --fill: var(--color-note-sand);
+}
+.board [data-color='paper'] {
+  --fill: var(--color-note-paper);
+}
+
+/* ---------- The graph library, dressed in the app's palette ---------- */
+.board .react-flow {
+  color-scheme: light;
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--board-edge);
+  --xy-edge-stroke-width: 1.75;
+  --xy-edge-stroke-selected: var(--color-accent);
+  --xy-connectionline-stroke: var(--color-accent);
+  --xy-connectionline-stroke-width: 2;
+  --xy-selection-background-color: rgb(47 95 89 / 0.08);
+  --xy-selection-border: 1px solid var(--color-accent);
+  --xy-edge-label-color: var(--color-ink);
+}
+.board .react-flow__edge-text {
+  font-size: 12px;
+}
+.board .react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 2.5;
+}
+/* Several selected elements are dragged by any one of them; the library's own box around them would cover their handles. */
+.board .react-flow__nodesselection {
+  display: none;
+}
+.board .react-flow__node {
+  cursor: default;
+}
+.board-editor .react-flow__node.draggable {
+  cursor: grab;
+}
+.board-editor .react-flow__node.dragging {
+  cursor: grabbing;
+}
+.board-editor .react-flow__node:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+.board-editor .react-flow__edge:focus-visible .react-flow__edge-path {
+  stroke: var(--color-accent);
+  stroke-width: 3;
+}
+.board-editor[data-tool] .react-flow__pane,
+.board-editor[data-tool] .react-flow__pane::before {
+  cursor: crosshair;
+}
+
+/* ---------- Elements ---------- */
+.board-el {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  color: var(--color-ink);
+  --fs: 16px;
+  --line: color-mix(in oklab, var(--fill), var(--color-ink) 32%);
+}
+.board-el[data-size='s'] {
+  --fs: 13px;
+}
+.board-el[data-size='l'] {
+  --fs: 24px;
+}
+.react-flow__node.selected > .board-el::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 1.5px solid var(--color-accent);
+  border-radius: 5px;
+  pointer-events: none;
+}
+.board-body {
+  position: relative;
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+  overflow: hidden;
+  font-size: var(--fs);
+  line-height: 1.35;
+  text-align: center;
+}
+.board-words {
+  min-width: 0;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.board-words.is-hint {
+  color: var(--color-faint);
+}
+.board-field {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  caret-color: var(--color-accent);
+  field-sizing: content;
+  cursor: text;
+}
+@supports not (field-sizing: content) {
+  .board-field {
+    height: 100%;
+  }
+}
+
+.board-sticky {
+  border-radius: 3px;
+  background: var(--fill);
+  box-shadow:
+    0 1px 1px rgb(30 28 25 / 0.1),
+    0 12px 18px -12px rgb(30 28 25 / 0.42);
+  font-family: var(--font-hand);
+  --fs: 19px;
+}
+.board-sticky[data-size='s'] {
+  --fs: 15px;
+}
+.board-sticky[data-size='l'] {
+  --fs: 28px;
+}
+
+.board-text .board-body {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.board-fill {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--line);
+  background: var(--fill);
+}
+.board-shape[data-shape='rect'] .board-fill {
+  border-radius: 2px;
+}
+.board-shape[data-shape='round'] .board-fill {
+  border-radius: 20px;
+}
+.board-shape[data-shape='ellipse'] .board-fill {
+  border-radius: 50%;
+}
+.board-shape[data-shape='ellipse'] .board-body {
+  padding: 13% 15%;
+}
+svg.board-fill {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+svg.board-fill polygon {
+  fill: var(--fill);
+  stroke: var(--line);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.board-shape[data-shape='diamond'] .board-body {
+  padding: 22% 24%;
+}
+
+/* A frame lets clicks through its middle, so what sits inside it can be reached; it is held by its title and its edge. */
+.board-frame .board-fill {
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--fill) 30%, transparent);
+  pointer-events: none;
+}
+.board-frame-edge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.board-frame-edge rect {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+}
+.board-frame-title {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  max-width: 100%;
+  min-width: 48px;
+  min-height: 24px;
+  align-items: center;
+  padding: 0 4px;
+  overflow: hidden;
+  color: color-mix(in oklab, var(--line), var(--color-ink) 45%);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.board-frame-title .board-field {
+  min-width: 80px;
+  white-space: nowrap;
+}
+
+.board-image img,
+.board-image .board-missing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--color-line);
+  box-shadow:
+    0 1px 1px rgb(30 28 25 / 0.1),
+    0 12px 18px -12px rgb(30 28 25 / 0.42);
+  object-fit: cover;
+}
+.board-image .board-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  color: var(--color-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ---------- Connection dots and resize grips ---------- */
+/* The library's handle sits on the element's edge, so connectors touch it; the dot people see and grab floats just outside. */
+.board .react-flow__handle {
+  width: 2px;
+  min-width: 0;
+  height: 2px;
+  min-height: 0;
+  border: 0;
+  background: none;
+  /* Placed without a transform: the browser keeps a record for every transformed element, and there are four of these on each element. */
+  transform: none;
+}
+/* The dots exist only where they can be used: under the pointer, on the one selected element, and everywhere
+   while connecting. Twelve hundred hidden ones would slow every step of a drag on a full board. */
+.board-editor .react-flow__node:hover .react-flow__handle::before,
+.board-editor .react-flow__node:hover .react-flow__handle::after,
+.board-editor .board-el[data-solo] .react-flow__handle::before,
+.board-editor .board-el[data-solo] .react-flow__handle::after,
+.board-editor.is-connecting .react-flow__handle::before,
+.board-editor.is-connecting .react-flow__handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--dot, 11px);
+  height: var(--dot, 11px);
+  border-radius: 50%;
+  translate: calc(-50% + var(--dx, 0px)) calc(-50% + var(--dy, 0px));
+}
+.board-editor .react-flow__handle::before {
+  border: 1.5px solid var(--color-accent);
+  background: var(--color-surface);
+  animation: fade-in var(--dur-1) ease-out;
+}
+/* What the pointer can grab is larger than the dot. */
+.board-editor .react-flow__handle::after {
+  --dot: 27px;
+}
+.board .react-flow__handle-top {
+  top: -1px;
+  left: calc(50% - 1px);
+  --dy: -14px;
+}
+.board .react-flow__handle-bottom {
+  bottom: -1px;
+  left: calc(50% - 1px);
+  --dy: 14px;
+}
+.board .react-flow__handle-left {
+  top: calc(50% - 1px);
+  left: -1px;
+  --dx: -14px;
+}
+.board .react-flow__handle-right {
+  top: calc(50% - 1px);
+  right: -1px;
+  --dx: 14px;
+}
+.board-editor .react-flow__handle:hover::before,
+.board-editor .react-flow__handle.connectingto::before {
+  background: var(--color-accent);
+}
+/* The preview shows no dots, but they stay in the page: connectors are measured from them. */
+.board-preview .react-flow__handle {
+  visibility: hidden;
+}
+
+/* A frame lets the pointer through (see above), but not through its grips. */
+.board .react-flow__resize-control {
+  pointer-events: all;
+}
+.board .react-flow__resize-control.line {
+  border-color: transparent;
+}
+.board .react-flow__resize-control.line.left,
+.board .react-flow__resize-control.line.right {
+  width: 8px;
+}
+.board .react-flow__resize-control.line.top,
+.board .react-flow__resize-control.line.bottom {
+  height: 8px;
+}
+.board .react-flow__resize-control.handle {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--color-accent);
+  border-radius: 2px;
+  background: var(--color-surface);
+}
+.board .react-flow__resize-control.handle::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+@media (pointer: coarse) {
+  .board-editor .react-flow__handle::after {
+    --dot: 40px;
+  }
+  .board .react-flow__resize-control.handle::after {
+    inset: -15px;
+  }
+  .board .react-flow__resize-control.handle {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* ---------- The small view on the page ---------- */
+.board-box {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background-color: var(--color-surface);
+  background-image: radial-gradient(color-mix(in oklab, var(--color-line) 70%, transparent) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+  transition:
+    border-color var(--dur-2) ease-out,
+    box-shadow var(--dur-3) var(--ease-out);
+}
+.board-box:has(.board-open:hover),
+.board-box:has(.board-open:focus-visible) {
+  border-color: var(--color-accent);
+  box-shadow: 0 14px 30px -20px rgb(30 28 25 / 0.55);
+}
+.board-open {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  width: 100%;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.board-open:focus-visible {
+  outline-offset: -4px;
+}
+.board-open:active .board-hint {
+  transform: scale(var(--press));
+}
+.board-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: 0 6px 14px -10px rgb(30 28 25 / 0.5);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition:
+    background-color var(--dur-2) ease-out,
+    border-color var(--dur-2) ease-out,
+    color var(--dur-2) ease-out,
+    transform var(--dur-1) ease-out;
+}
+.board-open:hover .board-hint,
+.board-open:focus-visible .board-hint {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+}
+.board-skeleton {
+  background: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--color-paper) 70%, transparent) 50%, transparent 70%) 0 0 / 250% 100%;
+  animation: board-shine 1.4s linear infinite;
+}
+@keyframes board-shine {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* ---------- Full screen ----------
+   The board grows out of the box it was opened from (--box-* are that box's distances to the screen edges). */
+.board-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-paper);
+  background-image: var(--grain);
+  animation: board-grow var(--dur-4) var(--ease-out) backwards;
+  /* Dragging across the board must not select the words on its buttons. */
+  user-select: none;
+}
+.board-screen input,
+.board-screen textarea {
+  user-select: text;
+}
+.board-screen[data-closing] {
+  pointer-events: none;
+  animation: board-shrink var(--dur-3) var(--ease-out) forwards;
+}
+@keyframes board-grow {
+  from {
+    clip-path: inset(var(--box-t) var(--box-r) var(--box-b) var(--box-l) round 12px);
+    opacity: 0.5;
+  }
+  to {
+    clip-path: inset(0 round 0);
+  }
+}
+@keyframes board-shrink {
+  from {
+    clip-path: inset(0 round 0);
+  }
+  to {
+    clip-path: inset(var(--box-t) var(--box-r) var(--box-b) var(--box-l) round 12px);
+    opacity: 0;
+  }
+}
+@keyframes board-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.board-canvas {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+.board-canvas.is-drop::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  z-index: 5;
+  border: 2px dashed var(--color-accent);
+  border-radius: 12px;
+  background: rgb(47 95 89 / 0.06);
+  pointer-events: none;
+}
+
+.board-panel {
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--color-surface) 96%, transparent);
+  box-shadow:
+    0 1px 1px rgb(30 28 25 / 0.05),
+    0 14px 28px -18px rgb(30 28 25 / 0.5);
+}
+.board-tool {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  color: var(--color-muted);
+  transition:
+    background-color var(--dur-1) ease-out,
+    color var(--dur-1) ease-out,
+    transform var(--dur-1) ease-out;
+}
+.board-tool:hover {
+  background: rgb(30 28 25 / 0.06);
+  color: var(--color-ink);
+}
+.board-tool:active {
+  transform: scale(var(--press));
+}
+.board-tool[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: #fff;
+}
+.board-tool:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.board-swatch {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+}
+.board-swatch::before {
+  content: '';
+  width: 22px;
+  height: 22px;
+  border: 1px solid color-mix(in oklab, var(--fill), var(--color-ink) 28%);
+  border-radius: 50%;
+  background: var(--fill);
+  transition: transform var(--dur-1) ease-out;
+}
+.board-swatch:hover::before {
+  transform: scale(1.12);
+}
+.board-swatch[aria-pressed='true']::before {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-accent);
+}
+.board-rule {
+  flex-shrink: 0;
+  background: var(--color-line);
+}
+/* The row of choices for what is selected can be wider than a phone: it scrolls sideways there. */
+.board-selection {
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-screen {
+    animation: fade-in var(--dur-2) ease-out backwards;
+  }
+  .board-screen[data-closing] {
+    animation: board-fade-out var(--dur-2) ease-out forwards;
+  }
+  .board-skeleton {
+    animation: none;
+  }
+}

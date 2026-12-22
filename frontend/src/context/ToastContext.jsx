@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { createContext, useCallback, useContext, useState } from 'react'
+import { reducedMotion } from '../lib/motion'
 
 const ToastContext = createContext(() => {})
 let nextId = 1
@@ -8,7 +9,17 @@ let nextId = 1
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([])
 
-  const dismiss = useCallback((id) => setToasts((list) => list.filter((t) => t.id !== id)), [])
+  const remove = useCallback((id) => setToasts((list) => (list.some((t) => t.id === id) ? list.filter((t) => t.id !== id) : list)), [])
+
+  // A dismissed toast stops working at once and slips away; it is taken out when that has played.
+  const dismiss = useCallback(
+    (id) => {
+      if (reducedMotion()) return remove(id)
+      setToasts((list) => list.map((t) => (t.id === id ? { ...t, leaving: true } : t)))
+      setTimeout(() => remove(id), 500)
+    },
+    [remove],
+  )
 
   const toast = useCallback(
     (message, { action, tone = 'default', duration = 6000 } = {}) => {
@@ -26,7 +37,9 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-lg px-4 py-3 text-sm text-white shadow-lg ${
+            inert={t.leaving}
+            onAnimationEnd={t.leaving ? () => remove(t.id) : undefined}
+            className={`${t.leaving ? 'toast-out' : 'toast-in pointer-events-auto'} flex w-full max-w-md items-center gap-3 rounded-lg px-4 py-3 text-sm text-white shadow-lg ${
               t.tone === 'error' ? 'bg-danger' : 'bg-ink'
             }`}
           >
