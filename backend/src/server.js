@@ -12,6 +12,7 @@ import { openAccess, requireAuth } from './middleware/auth.js'
 import authRouter from './routes/auth.js'
 import chaptersRouter from './routes/chapters.js'
 import charactersRouter from './routes/characters.js'
+import diaryRouter from './routes/diary.js'
 import mediaRouter from './routes/media.js'
 import notesRouter from './routes/notes.js'
 import novelsRouter from './routes/novels.js'
@@ -42,7 +43,7 @@ app.use(
   authRouter,
 )
 app.use('/api/media', requireAuth, mediaRouter)
-for (const router of [novelsRouter, chaptersRouter, charactersRouter, relationsRouter, notesRouter, trashRouter, statsRouter]) {
+for (const router of [novelsRouter, chaptersRouter, charactersRouter, relationsRouter, notesRouter, diaryRouter, trashRouter, statsRouter]) {
   app.use('/api', requireAuth, router)
 }
 
