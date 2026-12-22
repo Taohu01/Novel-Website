@@ -26,7 +26,7 @@ router.get('/diary', (req, res) => {
 // One short line about what the user did that day. An empty line removes the day's entry.
 router.put('/diary/:date', (req, res) => {
   const date = parseDate(req.params.date)
-  const line = text(req.body.text, { field: 'Note', max: MAX_LENGTH })
+  const line = text(req.body?.text, { field: 'Note', max: MAX_LENGTH })
   if (line === undefined) throw new HttpError(400, 'Note is required.')
 
   const existing = db.find('diary', (e) => e.userId === req.user.id && e.date === date)

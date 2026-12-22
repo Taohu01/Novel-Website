@@ -8,20 +8,36 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const ask = useCallback(
+    () =>
+      auth
+        .getUser()
+        .then((found) => {
+          setUser(found)
+          setError('')
+        })
+        .catch((err) => setError(err.message))
+        .finally(() => setLoading(false)),
+    [],
+  )
+
   const check = useCallback(() => {
     setLoading(true)
     setError('')
-    auth
-      .getUser()
-      .then(setUser)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false))
-  }, [])
+    ask()
+  }, [ask])
 
   useEffect(() => {
     check()
     return auth.onChange(setUser)
   }, [check])
+
+  // The page often opens before the backend is up: keep asking quietly until it answers.
+  useEffect(() => {
+    if (!error) return
+    const timer = setInterval(ask, 2000)
+    return () => clearInterval(timer)
+  }, [error, ask])
 
   return <AuthContext.Provider value={{ user, loading, error, retry: check }}>{children}</AuthContext.Provider>
 }

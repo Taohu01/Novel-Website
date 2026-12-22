@@ -1,10 +1,11 @@
 import { ArrowDown, BookOpen, House, LogOut, StickyNote, Trash2 } from 'lucide-react'
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { APP_NAME } from '../config'
 import { useAuth } from '../context/AuthContext'
 import { auth } from '../lib/auth'
 import { heroButton, scrollPastHero } from '../lib/hero'
+import { replay, useSlidingIndicator } from '../lib/motion'
 import Hero from './Hero'
 import MusicToggle from './MusicToggle'
 import NightSky from './NightSky'
@@ -25,6 +26,10 @@ export default function AppLayout() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const isHome = pathname === '/home'
+  const { navRef, pillRef } = useSlidingIndicator(pathname)
+  const page = useRef(null)
+  // A novel's own pages (chapters, characters…) count as one place: its tabs do the moving there.
+  const place = pathname.split('/').slice(1, 3).join('/')
 
   // Every page starts at the top (Home is tall, so the old position would carry over);
   // Home, when reached from another page, starts below the opening scene.
@@ -34,6 +39,8 @@ export default function AppLayout() {
     window.scrollTo(0, skipScene ? runway.getBoundingClientRect().bottom + window.scrollY : 0)
     if (!isHome) cameFromOtherPage = true
   }, [pathname, isHome])
+
+  useLayoutEffect(() => replay(page.current, 'page'), [place])
 
   return (
     <div className="min-h-dvh">
@@ -52,15 +59,16 @@ export default function AppLayout() {
           <Link to="/home" className="on-sky shrink-0 font-serif text-lg font-semibold">
             {APP_NAME}
           </Link>
-          <nav aria-label="Main" className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto">
+          <nav aria-label="Main" ref={navRef} className="relative flex min-w-0 flex-1 gap-0.5 overflow-x-auto">
+            <span ref={pillRef} aria-hidden="true" className="nav-pill" />
             {NAV.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 title={label}
                 className={({ isActive }) =>
-                  `flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors ${
-                    isActive ? 'bg-accent-soft text-accent' : 'app-bar-link'
+                  `relative flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors ${
+                    isActive ? 'text-accent' : 'app-bar-link'
                   }`
                 }
               >
@@ -85,7 +93,9 @@ export default function AppLayout() {
         {isHome && <StudioSky />}
         {/* On Home, at least a screen tall so "Enter the studio" can bring the menu bar to the top. */}
         <main className={`relative z-10 mx-auto max-w-6xl px-4 py-6 sm:py-8 ${isHome ? 'min-h-[calc(100dvh-3.5rem)]' : ''}`}>
-          <Outlet />
+          <div ref={page}>
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

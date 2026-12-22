@@ -1,7 +1,6 @@
 import { ArrowRight, BookOpen, Feather, Flame, Plus, Sparkles, TrendingUp } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import whaleLilies from '../assets/studio/whale-3.webp'
-import DiaryCalendar from '../components/DiaryCalendar'
 import { EmptyState, ErrorMessage, Loading } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { colorFor, formatNumber, formatWords, plural, timeAgo } from '../lib/format'
@@ -163,7 +162,6 @@ function WritingDesk({ s }) {
 
         <Level words={s.lifetimeWords} />
         <Activity history={s.history} />
-        <DiaryCalendar />
       </div>
     </section>
   )
@@ -241,7 +239,8 @@ function Activity({ history }) {
   const fmt = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' })
 
   return (
-    <div className="card p-5 lg:col-span-2">
+    // Night starts to fall on Home from here (see NightSky).
+    <div data-night-from className="card p-5 lg:col-span-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm font-medium">Last 30 days</p>
         <p className="text-xs text-muted">

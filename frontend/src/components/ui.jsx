@@ -4,7 +4,7 @@ import { colorFor, initials } from '../lib/format'
 
 export function Loading({ label = 'Loading…' }) {
   return (
-    <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-muted">
+    <div role="status" className="loading-in flex items-center justify-center gap-2 py-16 text-sm text-muted">
       <LoaderCircle size={18} className="animate-spin" />
       {label}
     </div>
@@ -13,7 +13,7 @@ export function Loading({ label = 'Loading…' }) {
 
 export function ErrorMessage({ message, onRetry }) {
   return (
-    <div role="alert" className="card flex flex-col items-center gap-3 px-6 py-10 text-center">
+    <div role="alert" className="rise-in card flex flex-col items-center gap-3 px-6 py-10 text-center">
       <CircleAlert className="text-danger" />
       <p className="text-sm text-muted">{message}</p>
       {onRetry && (

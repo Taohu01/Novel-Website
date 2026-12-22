@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { Loading } from '../components/ui'
+import { ErrorMessage, Loading } from '../components/ui'
 import { APP_NAME } from '../config'
 import { useAuth } from '../context/AuthContext'
 import { auth, isLocalAuth } from '../lib/auth'
@@ -8,7 +8,7 @@ import { auth, isLocalAuth } from '../lib/auth'
 // mode: 'signin' | 'signup'
 export default function AuthPage({ mode }) {
   const isSignUp = mode === 'signup'
-  const { user, loading } = useAuth()
+  const { user, loading, error: serverError, retry } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -18,6 +18,12 @@ export default function AuthPage({ mode }) {
   const [busy, setBusy] = useState(false)
 
   if (loading) return <Loading />
+  if (serverError)
+    return (
+      <div className="mx-auto max-w-md px-4 py-16">
+        <ErrorMessage message={serverError} onRetry={retry} />
+      </div>
+    )
   if (user) return <Navigate to="/home" replace />
 
   async function handleSubmit(e) {

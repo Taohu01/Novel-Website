@@ -22,6 +22,8 @@ const COLLECTIONS = [
   'notes',
   'writingLog',
   'diary',
+  'money',
+  'boards',
 ]
 
 fs.mkdirSync(DATA_DIR, { recursive: true })

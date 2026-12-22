@@ -30,6 +30,21 @@
   --color-coffee-mid: #b5694f;
   --color-coffee-deep: #7d4030;
   --color-coffee-ink: #4f2519;
+
+  /* The budget and net worth tables: a green ledger with cream cells */
+  --color-ledger: #2b5748;
+  --color-ledger-deep: #1b3d32;
+  --color-ledger-cell: #feecd6;
+
+  /* The board on /notes: fills for sticky notes, shapes and frames */
+  --color-note-butter: #f3dc8c;
+  --color-note-peach: #f0bd97;
+  --color-note-rose: #e9aeaa;
+  --color-note-mint: #a9d0c6;
+  --color-note-sky: #a9c8dd;
+  --color-note-lilac: #c9bbdf;
+  --color-note-sand: #e0d3b6;
+  --color-note-paper: #fbf6ea;
 }
 
 @layer base {
@@ -1017,6 +1032,16 @@ a.spine:focus-visible {
     0 12px 32px -18px rgb(79 37 25 / 0.6);
 }
 
+.ledger-panel {
+  border: 1px solid rgb(20 44 36 / 0.35);
+  border-radius: 1.75rem;
+  background: linear-gradient(165deg, #316151, var(--color-ledger));
+  color: var(--color-ledger-cell);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 12px 32px -18px rgb(20 44 36 / 0.6);
+}
+
 /* Small clouds tucked on two corners of the calendar card, fully opaque. Kept inside the page
    padding on narrow screens (a cloud past the right edge would add a horizontal scrollbar). */
 .calendar-cloud {
@@ -1048,12 +1073,13 @@ a.spine:focus-visible {
   }
 }
 
-/* The menu bar dissolves into the night sky with the page: its paper and border
-   fade with --night, its text turns pale with --night-step. Off Home both stay 0. */
+/* The menu bar turns to night with the page: its paper darkens to the colour of the sky's top
+   and its border fades with --night, its text turns pale with --night-step. Off Home both stay 0.
+   It stays nearly solid at night, or the pale text would vanish over the cream cards passing under it. */
 .app-bar {
   border-color: color-mix(in oklab, var(--color-line), transparent calc(var(--night) * 100%));
-  background-color: color-mix(in srgb, var(--color-paper) calc((1 - var(--night)) * 90%), transparent);
-  backdrop-filter: blur(calc((1 - var(--night)) * 8px));
+  background-color: color-mix(in srgb, rgb(8 12 21 / 0.88) calc(var(--night) * 100%), color-mix(in srgb, var(--color-paper) 90%, transparent));
+  backdrop-filter: blur(8px);
 }
 .app-bar-link {
   color: color-mix(in oklab, var(--color-muted), #cfc6b2 calc(var(--night-step) * 100%));
@@ -1127,4 +1153,314 @@ a.spine:focus-visible {
     0 0 16px var(--halo),
     0 0 28px var(--halo);
   transition: text-shadow 450ms ease-out;
+}
+
+/* ---------- Motion ----------
+   One set of timings for every transition in the app (after the transitions.dev recipes:
+   sliding tabs, number pop-in, icon swap, text swap, toast, panel reveal, error shake).
+   Under "reduce motion" the distances, blur and scale drop to nothing, so each animation
+   becomes a short fade and state changes stay readable. */
+:root {
+  --dur-1: 120ms; /* press feedback */
+  --dur-2: 180ms; /* a label or icon changing; anything leaving */
+  --dur-3: 260ms; /* something arriving or sliding */
+  --dur-4: 360ms; /* a toast arriving, a stamp settling */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-swap: ease-in-out;
+  --rise: 6px;
+  --slide: 14px;
+  --blur: 2px;
+  --shrink: 0.96;
+  --press: 0.97;
+  --icon-from: 0.25;
+  --stamp-from: 1.2;
+  --shake: 5px;
+  --digit-stagger: 25ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --rise: 0px;
+    --slide: 0px;
+    --blur: 0px;
+    --shrink: 1;
+    --press: 1;
+    --icon-from: 1;
+    --stamp-from: 1;
+    --shake: 0px;
+    --digit-stagger: 0ms;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise));
+  }
+}
+@keyframes blur-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise));
+    filter: blur(var(--blur));
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--slide) * var(--dir, 1)));
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(var(--shrink));
+  }
+}
+@keyframes icon-in {
+  from {
+    opacity: 0;
+    transform: scale(var(--icon-from));
+    filter: blur(var(--blur));
+  }
+}
+@keyframes stamp {
+  from {
+    transform: scale(var(--stamp-from));
+  }
+}
+@keyframes shake {
+  0% {
+    transform: translateX(0);
+    animation-timing-function: var(--ease-out);
+  }
+  28.57% {
+    transform: translateX(var(--shake));
+    animation-timing-function: var(--ease-out);
+  }
+  57.14% {
+    transform: translateX(calc(var(--shake) * -1));
+    animation-timing-function: var(--ease-out);
+  }
+  78.57% {
+    transform: translateX(calc(var(--shake) * 0.6));
+    animation-timing-function: var(--ease-out);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--slide) + 2px)) scale(var(--press));
+    filter: blur(var(--blur));
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--rise)) scale(var(--press));
+  }
+}
+@keyframes row-open {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    overflow: hidden;
+  }
+  to {
+    overflow: hidden;
+  }
+}
+@keyframes row-close {
+  from {
+    overflow: hidden;
+  }
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    overflow: hidden;
+  }
+}
+
+/* A page arriving: quiet, and nothing is covered or held back. The animation leaves no transform
+   behind, so position: fixed and sticky inside the page behave as before once it has ended. */
+[data-play='page'] {
+  animation: rise-in var(--dur-3) var(--ease-out);
+}
+/* The diary turning a month: the title and the days come in from the side they were asked from. */
+[data-play='month-next'] {
+  animation: slide-in var(--dur-3) var(--ease-out);
+}
+[data-play='month-prev'] {
+  --dir: -1;
+  animation: slide-in var(--dur-3) var(--ease-out);
+}
+[data-play='month-today'] {
+  animation: rise-in var(--dur-3) var(--ease-out);
+}
+/* A day that was just written on lands like a stamp. */
+[data-play='stamp'] {
+  animation: stamp var(--dur-4) var(--ease-out);
+}
+
+.fade-in {
+  animation: fade-in var(--dur-3) var(--ease-out);
+}
+.rise-in {
+  animation: rise-in var(--dur-3) var(--ease-out);
+}
+.pop-in {
+  animation: pop-in var(--dur-3) var(--ease-out);
+}
+.panel-in-left {
+  --dir: -1;
+  animation: slide-in var(--dur-3) var(--ease-out);
+}
+.panel-in-right {
+  animation: slide-in var(--dur-3) var(--ease-out);
+}
+/* A label or an icon that replaces another one (saved / saving, pin / unpin). */
+.swap-in {
+  display: inline-block;
+  animation: blur-rise-in var(--dur-2) var(--ease-swap);
+}
+.icon-in {
+  display: inline-flex;
+  animation: icon-in var(--dur-3) var(--ease-swap);
+}
+/* A spinner that would only flash for an instant stays out of sight. */
+.loading-in {
+  animation: fade-in var(--dur-3) var(--ease-out) 150ms backwards;
+}
+
+/* Computed figures (Figure.jsx) */
+.figure > span {
+  display: inline-block;
+}
+.figure > .digit-pop {
+  animation: blur-rise-in var(--dur-3) var(--ease-out) calc(var(--i, 0) * var(--digit-stagger)) backwards;
+}
+
+/* Rows that open and close (useRowMotion.js). The row is a one-track grid, so its height can
+   run between nothing and its content without a measured height. */
+.row-wrap {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.row-wrap > * {
+  min-width: 0;
+  min-height: 0;
+}
+.row-enter.row-wrap,
+.row-enter .row-wrap {
+  animation: row-open var(--dur-3) var(--ease-out);
+}
+.row-leave.row-wrap,
+.row-leave .row-wrap {
+  animation: row-close var(--dur-2) var(--ease-out) forwards;
+}
+.row-leave {
+  pointer-events: none;
+}
+
+/* The budget's "not listed / over 100" line */
+.notice-in {
+  animation: fade-in var(--dur-3) var(--ease-out);
+}
+.notice-over {
+  animation:
+    shake 280ms linear,
+    fade-in var(--dur-2) var(--ease-out);
+}
+
+.toast-in {
+  animation: toast-in var(--dur-4) var(--ease-out);
+}
+.toast-out {
+  pointer-events: none;
+  animation: toast-out var(--dur-2) var(--ease-out) forwards;
+}
+
+/* The marker under the active link of a nav (useSlidingIndicator in lib/motion.js) */
+.nav-pill,
+.tab-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--pill-w, 0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--dur-3) var(--ease-out),
+    width var(--dur-3) var(--ease-out),
+    opacity var(--dur-2) var(--ease-out);
+}
+.nav-pill {
+  height: var(--pill-h, 0);
+  border-radius: 0.5rem;
+  background: var(--color-accent-soft);
+  transform: translate(var(--pill-x, 0), var(--pill-y, 0));
+}
+.tab-line {
+  top: auto;
+  bottom: 0;
+  height: 2px;
+  background: var(--color-accent);
+  transform: translateX(var(--pill-x, 0));
+}
+
+@layer components {
+  .btn,
+  .btn-icon {
+    transition-property: color, background-color, border-color, transform;
+    transition-duration: var(--dur-1);
+  }
+  .btn:active,
+  .btn-icon:active {
+    transform: scale(var(--press));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-pill,
+  .tab-line {
+    transition: opacity var(--dur-2) var(--ease-out);
+  }
+  /* No closing or opening of rows: they are simply there or gone. */
+  .row-enter.row-wrap,
+  .row-enter .row-wrap {
+    animation: fade-in var(--dur-2) var(--ease-out);
+  }
+  .notice-over {
+    animation: fade-in var(--dur-2) var(--ease-out);
+  }
+}
+
+/* A table wider than its box fades out on the right until it is scrolled to the end. With nothing to
+   scroll the timeline is inactive, so nothing fades; browsers without scroll timelines just show no fade. */
+@property --cue {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-cue {
+    mask-image: linear-gradient(to left, transparent, #000 var(--cue));
+    animation: scroll-cue linear;
+    animation-timeline: scroll(self inline);
+  }
+}
+@keyframes scroll-cue {
+  from {
+    --cue: 40px;
+  }
+  to {
+    --cue: 0px;
+  }
 }

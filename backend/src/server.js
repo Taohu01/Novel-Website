@@ -9,11 +9,14 @@ import { supabase } from './lib/supabase.js'
 import { UPLOAD_DIR, useLocalUploads } from './lib/uploads.js'
 import { HttpError } from './lib/validate.js'
 import { openAccess, requireAuth } from './middleware/auth.js'
+import analysisRouter from './routes/analysis.js'
 import authRouter from './routes/auth.js'
+import boardRouter from './routes/board.js'
 import chaptersRouter from './routes/chapters.js'
 import charactersRouter from './routes/characters.js'
 import diaryRouter from './routes/diary.js'
 import mediaRouter from './routes/media.js'
+import moneyRouter from './routes/money.js'
 import notesRouter from './routes/notes.js'
 import novelsRouter from './routes/novels.js'
 import relationsRouter from './routes/relations.js'
@@ -25,6 +28,16 @@ const PORT = process.env.PORT || 4000
 const origins = (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',')
 
 app.use(helmet())
+
+// Without sign-in the only protection is that requests come from this computer. A web page can
+// point its own domain name at 127.0.0.1 (DNS rebinding), so the name asked for has to be local too.
+const LOCAL_NAMES = ['localhost', '127.0.0.1', '[::1]']
+if (openAccess) {
+  app.use((req, res, next) => {
+    if (LOCAL_NAMES.includes((req.headers.host || '').replace(/:\d+$/, '').toLowerCase())) return next()
+    res.status(403).json({ error: 'This app only answers on this computer.' })
+  })
+}
 app.use(cors({ origin: origins, credentials: true }))
 app.use(express.json({ limit: '5mb' }))
 app.use('/api', rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: true, legacyHeaders: false }))
@@ -43,7 +56,7 @@ app.use(
   authRouter,
 )
 app.use('/api/media', requireAuth, mediaRouter)
-for (const router of [novelsRouter, chaptersRouter, charactersRouter, relationsRouter, notesRouter, diaryRouter, trashRouter, statsRouter]) {
+for (const router of [novelsRouter, chaptersRouter, charactersRouter, relationsRouter, notesRouter, boardRouter, diaryRouter, moneyRouter, analysisRouter, trashRouter, statsRouter]) {
   app.use('/api', requireAuth, router)
 }
 

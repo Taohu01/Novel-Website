@@ -162,7 +162,7 @@ function ChapterEditor() {
 
       <div className="relative flex min-h-0 flex-1">
         {showChapters && !focus && (
-          <aside className="absolute inset-y-0 left-0 z-20 flex w-72 flex-col border-r border-line bg-paper shadow-lg lg:static lg:shadow-none">
+          <aside className="panel-in-left absolute inset-y-0 left-0 z-20 flex w-72 flex-col border-r border-line bg-paper shadow-lg lg:static lg:shadow-none">
             <div className="flex items-center justify-between px-4 pt-3 pb-2">
               <span className="label">Chapters</span>
               <button onClick={() => setShowChapters(false)} className="btn-icon size-7 lg:hidden" aria-label="Close chapter list">
@@ -175,9 +175,7 @@ function ChapterEditor() {
                   <NavLink
                     to={`/novels/${novelId}/chapters/${item.id}`}
                     onClick={() => window.innerWidth < 1024 && setShowChapters(false)}
-                    className={({ isActive }) =>
-                      `flex gap-2 rounded-lg px-2 py-2 text-sm ${isActive ? 'bg-accent-soft text-accent' : 'hover:bg-ink/5'}`
-                    }
+                    className={({ isActive }) => `flex gap-2 rounded-lg px-2 py-2 text-sm ${isActive ? 'bg-accent-soft text-accent' : 'hover:bg-ink/5'}`}
                   >
                     <span className="w-5 shrink-0 text-right text-faint tabular-nums">{i + 1}</span>
                     <span className="min-w-0 flex-1">
@@ -211,13 +209,11 @@ function ChapterEditor() {
           </div>
         </main>
 
-        {showVersions && !focus && (
-          <VersionsPanel chapterId={chapterId} flush={autosave.flush} onRestore={restore} onClose={() => setShowVersions(false)} />
-        )}
+        {showVersions && !focus && <VersionsPanel chapterId={chapterId} flush={autosave.flush} onRestore={restore} onClose={() => setShowVersions(false)} />}
       </div>
 
       {focus && (
-        <div className="fixed right-4 bottom-4 flex items-center gap-3 rounded-full border border-line bg-surface/90 px-3 py-1.5 shadow-sm backdrop-blur">
+        <div className="pop-in fixed right-4 bottom-4 flex items-center gap-3 rounded-full border border-line bg-surface/90 px-3 py-1.5 shadow-sm backdrop-blur">
           <span className="text-xs text-muted tabular-nums">{formatWords(wordCount)}</span>
           <SaveStatus status={autosave.status} />
           <button onClick={() => setFocus(false)} className="btn-icon size-7" aria-label="Leave focus mode" title="Leave focus mode (Esc)">
@@ -255,7 +251,7 @@ function VersionsPanel({ chapterId, flush, onRestore, onClose }) {
     })
 
   return (
-    <aside className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm flex-col border-l border-line bg-surface shadow-lg lg:static lg:shadow-none">
+    <aside className="panel-in-right absolute inset-y-0 right-0 z-20 flex w-full max-w-sm flex-col border-l border-line bg-surface shadow-lg lg:static lg:shadow-none">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="font-semibold">{preview ? 'Preview' : 'Version history'}</h2>
         <button onClick={preview ? () => setPreview(null) : onClose} className="btn-icon size-8" aria-label={preview ? 'Back to versions' : 'Close'}>

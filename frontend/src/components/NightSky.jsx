@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { CONSTELLATIONS, project } from '../lib/constellations'
 
-// Down the page, from the middle of the calendar (marked `data-night-from`), Home turns to night
+// Down the page, from the middle of the "Last 30 days" card (marked `data-night-from`), Home turns to night
 // and real constellations come out.
 // Progress is written to `--night` on <html> (0 = day, 1 = full night); `--night-step` is 0 or 1
 // and tells text sitting on the background (`.on-sky`, `.sky-halo`) which colours to use.

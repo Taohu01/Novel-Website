@@ -158,6 +158,7 @@ test('diary: one line per day, replacing, clearing, validation, private', async 
     ['2026-02-31', { text: 'x' }],
     ['2026-12-11', { text: 'x'.repeat(121) }],
     ['2026-12-11', {}],
+    ['2026-12-11', undefined],
     ['2026-12-11', { text: 5 }],
   ]) {
     assert.equal((await call('PUT', `/diary/${date}`, body, token)).status, 400, JSON.stringify([date, body]))
@@ -165,6 +166,57 @@ test('diary: one line per day, replacing, clearing, validation, private', async 
 
   assert.deepEqual((await call('GET', '/diary', null, other)).body, [], 'other users see nothing')
   assert.equal((await call('GET', '/diary')).status, 401)
+})
+
+test('money: empty at first, saved as a whole, validation, private', async () => {
+  const token = await register('money@example.com')
+  const other = await register('money-other@example.com')
+  const empty = { budget: { title: '', total: null, additional: null, housing: null, debts: [], splits: [] }, assets: [], income: [] }
+  assert.deepEqual((await call('GET', '/money', null, token)).body, empty)
+
+  const money = {
+    budget: {
+      title: 'Test month',
+      total: 1000,
+      additional: null,
+      housing: 250.5,
+      debts: [{ name: 'Loan', amount: 100 }],
+      splits: [{ name: 'Food', percent: 60 }],
+    },
+    assets: [{ name: 'Savings', group: 'cash', amount: 500, place: 'Bank' }],
+    income: [{ name: 'Work', kind: 'Salary', amount: null, every: 'รายเดือน', note: '' }],
+  }
+  assert.equal((await call('PUT', '/money', money, token)).status, 200)
+  assert.deepEqual((await call('GET', '/money', null, token)).body, money)
+
+  await call('PUT', '/money', { ...money, assets: [] }, token)
+  assert.deepEqual((await call('GET', '/money', null, token)).body, { ...money, assets: [] }, 'a second save replaces the first')
+
+  for (const bad of [
+    {},
+    { ...money, budget: null },
+    { ...money, assets: 'none' },
+    { ...money, assets: [null] },
+    { ...money, assets: [{ ...money.assets[0], group: 'gold' }] },
+    { ...money, income: Array(51).fill(money.income[0]) },
+    { ...money, budget: { ...money.budget, total: -1 } },
+    { ...money, budget: { ...money.budget, total: '1000' } },
+    { ...money, budget: { ...money.budget, splits: [{ name: 'Food', percent: 101 }] } },
+  ]) {
+    assert.equal((await call('PUT', '/money', bad, token)).status, 400, JSON.stringify(bad).slice(0, 120))
+  }
+
+  assert.deepEqual((await call('GET', '/money', null, other)).body, empty, 'other users see nothing')
+  assert.equal((await call('GET', '/money')).status, 401)
+
+  // Marked on the analysis panel: kept only when true, so older saves keep their shape.
+  const marked = { ...money, budget: { ...money.budget, splits: [{ name: 'Food', percent: 60, saving: true }, { name: 'Fun', percent: 10, saving: false }] } }
+  await call('PUT', '/money', marked, token)
+  assert.deepEqual((await call('GET', '/money', null, token)).body.budget.splits, [{ name: 'Food', percent: 60, saving: true }, { name: 'Fun', percent: 10 }])
+
+  assert.equal((await call('GET', '/analysis/status')).status, 401, 'the analysis routes need sign-in too')
+  assert.equal((await call('POST', '/analysis/explain', { model: 'x', facts: {} })).status, 401)
+  assert.equal((await call('GET', '/analysis/status', null, token)).body.privacy, 'server', 'with accounts on, "this computer" is not claimed')
 })
 
 test('characters, relations, notes', async () => {
@@ -228,6 +280,83 @@ test('users cannot see each other\'s data', async () => {
   assert.equal((await call('POST', '/notes', { novelId: novel.id }, other)).status, 404)
   assert.equal((await call('DELETE', `/novels/${novel.id}`, null, other)).status, 404)
   assert.equal((await call('GET', '/novels', null, other)).body.length, 0)
+})
+
+test('board: round trip, revisions, validation, private per user', async () => {
+  const token = await register('board@example.com')
+  const other = await register('board-other@example.com')
+  const put = (body, who = token) => call('PUT', '/board', body, who)
+  const el = (id, more = {}) => ({ id, type: 'sticky', x: 0, y: 0, w: 160, h: 160, text: '', color: 'butter', size: 'm', ...more })
+  const line = (more = {}) => ({ id: 'c1', from: 'a', to: 'b', fromSide: 'r', toSide: 'l', arrow: 'end', label: '', ...more })
+
+  assert.deepEqual((await call('GET', '/board', null, token)).body, { rev: 0, elements: [], connectors: [] })
+  assert.equal((await call('GET', '/board')).status, 401)
+
+  const board = {
+    elements: [
+      el('a', { text: 'โน้ตแรก <b>not html</b>', junk: 'dropped' }),
+      el('b', { type: 'shape', shape: 'diamond', x: 300.5, color: 'mint', size: 'l' }),
+      el('f', { type: 'frame', w: 600, h: 400, text: 'Act one' }),
+      el('p', { type: 'image', url: '/api/uploads/123e4567-e89b-12d3-a456-426614174000.png' }),
+    ],
+    connectors: [line({ label: 'then' })],
+  }
+  const first = await put({ rev: 0, ...board })
+  assert.equal(first.status, 200)
+  assert.deepEqual(first.body, { rev: 1 })
+  const read = (await call('GET', '/board', null, token)).body
+  assert.equal(read.rev, 1)
+  assert.equal(read.elements[0].text, 'โน้ตแรก <b>not html</b>')
+  assert.equal(read.elements[0].junk, undefined, 'unknown fields are not stored')
+  assert.equal(read.elements[1].shape, 'diamond')
+  assert.equal(read.elements[3].url, board.elements[3].url)
+  assert.deepEqual(read.connectors, board.connectors)
+
+  // A save based on an older copy is refused and changes nothing.
+  const stale = await put({ rev: 0, elements: [], connectors: [] })
+  assert.equal(stale.status, 409)
+  assert.equal(stale.body.rev, 1)
+  assert.equal((await call('GET', '/board', null, token)).body.elements.length, 4)
+  assert.deepEqual((await put({ rev: 1, elements: [el('a')], connectors: [] })).body, { rev: 2 })
+
+  // Another user has their own board and cannot see or replace this one.
+  assert.deepEqual((await call('GET', '/board', null, other)).body, { rev: 0, elements: [], connectors: [] })
+  assert.equal((await put({ rev: 2, elements: [], connectors: [] }, other)).status, 409)
+  assert.deepEqual((await put({ rev: 0, elements: [el('x')], connectors: [] }, other)).body, { rev: 1 })
+  assert.equal((await call('GET', '/board', null, token)).body.elements[0].id, 'a')
+
+  const bad = async (elements, connectors = []) => (await put({ rev: 2, elements, connectors })).status
+  assert.equal(await bad([el('a', { type: 'script' })]), 400, 'unknown type')
+  assert.equal(await bad([el('a', { x: 1e9 })]), 400, 'position out of bounds')
+  assert.equal(await bad([el('a', { y: null })]), 400, 'position must be a number')
+  assert.equal(await bad([el('a', { w: 0 })]), 400, 'size out of bounds')
+  assert.equal(await bad([el('a', { h: 99999 })]), 400, 'size out of bounds')
+  assert.equal(await bad([el('a', { color: '#ff0000' })]), 400, 'colour is a name from the list')
+  assert.equal(await bad([el('a', { color: 'url(javascript:alert(1))' })]), 400)
+  assert.equal(await bad([el('a', { size: 'xl' })]), 400)
+  assert.equal(await bad([el('a', { text: 'x'.repeat(2001) })]), 400, 'text too long')
+  assert.equal(await bad([el('a', { text: 5 })]), 400)
+  assert.equal(await bad([el('a'), el('a')]), 400, 'ids are unique')
+  assert.equal(await bad([el('a', { id: '<img>' })]), 400)
+  assert.equal(await bad([el('a', { type: 'shape' })]), 400, 'a shape needs its kind')
+  assert.equal(await bad([el('a'), el('b')], [line({ to: 'gone' })]), 400, 'connector to nothing')
+  assert.equal(await bad([el('a'), el('b')], [line({ to: 'a' })]), 400, 'connector to itself')
+  assert.equal(await bad([el('a'), el('b')], [line({ id: 'a' })]), 400, 'connector id clashes')
+  assert.equal(await bad([el('a'), el('b')], [line({ arrow: 'fancy' })]), 400)
+  assert.equal(await bad([el('a'), el('b')], [line({ label: 'x'.repeat(121) })]), 400)
+  for (const url of ['javascript:alert(1)', 'data:image/png;base64,AAAA', 'https://example.com/a.png', '/api/uploads/../db.json', '//evil.example/a.png', undefined]) {
+    assert.equal(await bad([el('a', { type: 'image', url })]), 400, `picture url ${url}`)
+  }
+  assert.equal(await bad(Array.from({ length: 501 }, (_, i) => el('e' + i))), 400, 'too many elements')
+  assert.equal(await bad(Array.from({ length: 101 }, (_, i) => el('e' + i, { text: 'x'.repeat(2000) }))), 400, 'too much text in all')
+  assert.equal(await bad('nope'), 400)
+  assert.equal((await put({ rev: 2 })).status, 400)
+  assert.equal((await call('GET', '/board', null, token)).body.rev, 2, 'refused saves change nothing')
+
+  // The largest board allowed still fits the JSON body limit (Thai is three bytes a character).
+  const full = Array.from({ length: 500 }, (_, i) => el('e' + i, { text: i < 100 ? 'ก'.repeat(2000) : '' }))
+  const lines = Array.from({ length: 500 }, (_, i) => line({ id: 'c' + i, from: 'e' + i, to: 'e' + ((i + 1) % 500), label: 'ก'.repeat(120) }))
+  assert.equal((await put({ rev: 2, elements: full, connectors: lines })).status, 200)
 })
 
 test('data survives a restart (written to db.json)', async () => {

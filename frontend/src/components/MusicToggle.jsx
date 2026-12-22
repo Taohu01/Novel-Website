@@ -14,7 +14,7 @@ export default function MusicToggle({ tone = 'bar', className = '' }) {
       data-music-toggle
       onClick={toggleMusic}
       aria-pressed={playing}
-      aria-label={playing ? 'Pause music' : 'Play music'}
+      aria-label={`${playing ? 'Pause music' : 'Play music'}: ${MUSIC_QUOTE}`}
       title={playing ? 'Pause music' : 'Play music'}
       className={`music-toggle is-${tone} ${playing ? 'is-playing' : ''} ${className}`}
     >

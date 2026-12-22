@@ -1,0 +1,348 @@
+/* The "วิเคราะห์" panel on /table. It sits on .ledger-panel (index.css) and keeps to its
+   palette: cream cells and one cream sheet of paper on the green ledger. */
+
+.analysis {
+  --an-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --an-swap: 150ms;
+  --an-debt-fill: color-mix(in oklab, var(--color-ember) 86%, white);
+  /* The status line is read on the green and on the paper. */
+  --an-status: color-mix(in srgb, var(--color-ledger-cell) 70%, transparent);
+  --an-status-lit: var(--color-ledger-cell);
+}
+/* The page-wide selection colour is mint, which swallows cream text on the green. */
+.analysis ::selection {
+  background: var(--color-ledger-cell);
+  color: var(--color-ink);
+}
+.an-paper ::selection {
+  background: var(--color-mint);
+}
+
+/* ---------- Where the month's money goes ---------- */
+
+.an-bar {
+  display: flex;
+  gap: 2px;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.an-seg {
+  flex-basis: 0;
+  min-width: 3px;
+  transition: flex-grow 400ms var(--an-ease);
+}
+.an-dot {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 3px;
+}
+.an-housing {
+  background: var(--color-coffee-tan);
+}
+.an-debt {
+  background: var(--an-debt-fill);
+}
+.an-spend {
+  background: var(--color-ledger-cell);
+}
+.an-saving {
+  background: var(--color-mint);
+}
+/* Not given a job yet: drawn as empty, hatched space rather than as a fifth colour. */
+.an-free {
+  background: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.34) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.34);
+}
+.an-bar .an-free {
+  border-radius: 0 999px 999px 0;
+}
+
+/* ---------- The sheet of paper the model writes on ---------- */
+
+.an-paper {
+  border-radius: 1rem;
+  background: var(--color-ledger-cell);
+  color: var(--color-ink);
+  --an-status: var(--color-muted);
+  --an-status-lit: var(--color-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    0 14px 28px -18px rgb(10 28 22 / 0.75);
+}
+
+/* Each state of the paper arrives the same way: a short rise out of a slight blur. */
+.an-reveal {
+  animation: an-reveal 250ms var(--an-ease) both;
+}
+.an-reveal.is-answer {
+  animation-duration: 400ms;
+}
+@keyframes an-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(2px);
+  }
+}
+
+/* The status line: while work is going on a highlight sweeps across the letters, and when
+   the wording changes the old line leaves upwards as the new one rises in. */
+.an-status {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.an-status-line {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  color: var(--an-status);
+  animation: an-status-in var(--an-swap) ease-in-out 50ms backwards;
+}
+.an-status-line.is-plain {
+  color: var(--an-status-lit);
+}
+.an-status-line.is-exit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  animation: an-status-out var(--an-swap) ease-in-out forwards;
+}
+.an-status-line.is-shimmer::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(90deg, transparent 0%, transparent 40%, var(--an-status-lit) 50%, transparent 60%, transparent 100%);
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: an-shimmer 2000ms linear infinite;
+}
+@keyframes an-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+@keyframes an-status-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(2px);
+  }
+}
+@keyframes an-status-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+    filter: blur(2px);
+  }
+}
+
+/* ---------- The answer ---------- */
+
+.an-answer {
+  max-width: 62ch;
+  font-size: 1rem;
+  line-height: 1.75;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.an-answer > * + * {
+  margin-top: 1rem;
+}
+.an-answer > .an-heading {
+  font-weight: 600;
+}
+.an-answer > * + .an-heading {
+  margin-top: 2rem;
+}
+.an-answer > .an-heading + * {
+  margin-top: 0.5rem;
+}
+.an-answer strong {
+  font-weight: 600;
+}
+.an-answer ul,
+.an-answer ol {
+  display: grid;
+  gap: 0.5rem;
+  counter-reset: step;
+}
+.an-answer li {
+  position: relative;
+  padding-left: 1.5rem;
+}
+.an-answer ul > li::before {
+  content: '';
+  position: absolute;
+  top: 0.8em;
+  left: 0.25rem;
+  width: 0.5rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-accent);
+}
+.an-answer ol > li {
+  counter-increment: step;
+}
+.an-answer ol > li::before {
+  content: counter(step) '.';
+  position: absolute;
+  left: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent);
+}
+
+/* ---------- The conversation ---------- */
+
+/* Scrolls on its own, so a long conversation never moves the page. The side padding leaves
+   room for the scrollbar and for focus rings. */
+.an-thread {
+  max-height: min(30rem, 60svh);
+  margin-inline: -0.25rem -0.5rem;
+  padding-inline: 0.25rem 0.5rem;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-ink) 25%, transparent) transparent;
+}
+/* What has scrolled off the top fades out, the way .scroll-cue (index.css) does sideways. */
+@supports (animation-timeline: scroll()) {
+  .an-thread {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--cue));
+    animation: an-thread-cue linear both;
+    animation-timeline: scroll(self block);
+    animation-range: 0px 32px;
+  }
+}
+@keyframes an-thread-cue {
+  from {
+    --cue: 0px;
+  }
+  to {
+    --cue: 32px;
+  }
+}
+.an-thread .btn:focus-visible {
+  outline-offset: -2px;
+}
+.an-turns,
+.an-turn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+/* Clipped, so a turn rising into place does not make the thread scrollable for a moment. */
+.an-turns {
+  gap: 2rem;
+  overflow: clip;
+}
+/* The question, in the ledger's green; the answer is written straight on the paper. */
+.an-ask {
+  justify-self: end;
+  max-width: 85%;
+  padding: 0.5rem 1rem;
+  border-radius: 1rem 1rem 0.25rem;
+  background: var(--color-ledger);
+  color: var(--color-ledger-cell);
+  font-size: 1rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.an-ask::selection {
+  background: var(--color-ledger-cell);
+  color: var(--color-ink);
+}
+.an-changed {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-muted);
+  text-align: center;
+}
+.an-changed::before,
+.an-changed::after {
+  content: '';
+  flex: 1;
+  min-width: 1rem;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
+}
+
+/* The box to type in looks like the app's other inputs, with the send button inside it. */
+.an-compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  transition:
+    border-color var(--dur-1),
+    box-shadow var(--dur-1);
+}
+.an-compose:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+.an-compose textarea {
+  field-sizing: content;
+  min-height: 2.25rem;
+  max-height: 10rem;
+  padding: 0.25rem 0.5rem;
+  resize: none;
+  background: none;
+  outline: none;
+  font-size: 1rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  caret-color: var(--color-accent);
+}
+.an-compose textarea::placeholder {
+  color: var(--color-muted);
+}
+
+/* Words settle out of a slight blur as they arrive, instead of being typed. */
+.an-word {
+  animation: an-word 350ms var(--an-ease) backwards;
+}
+@keyframes an-word {
+  from {
+    opacity: 0;
+    filter: blur(1px);
+  }
+}
+
+/* The command to copy: the one place where a typewriter face is the right one. */
+.an-command {
+  font-family: var(--font-mono);
+  background: color-mix(in srgb, var(--color-ink) 7%, transparent);
+  border-radius: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .an-reveal,
+  .an-word,
+  .an-status-line {
+    animation: none !important;
+  }
+  .an-status-line.is-exit,
+  .an-status-line.is-shimmer::before {
+    display: none !important;
+  }
+  .an-seg {
+    transition: none;
+  }
+}
