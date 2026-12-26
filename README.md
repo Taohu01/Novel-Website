@@ -60,10 +60,12 @@ backend/.data/uploads/         uploaded pictures (covers, character portraits, p
   - On the page it is a small read-only picture of everything on it. Press it to open the board over the whole screen; Esc, the Close button or the browser's Back button close it.
   - Elements: sticky notes, plain text, shapes (rectangle, rounded, ellipse, diamond), frames (what sits inside a frame moves with it), pictures, and connectors with an optional arrow head and label.
   - Add with the tools (press a tool, then the board; press the tool twice to put it in the middle), or double-click the empty board for a sticky note. Pictures: the picture tool, drop files on the board, or paste.
-  - Mouse: drag on the empty board to select, the wheel moves the view, Ctrl + wheel zooms, Space + drag or the middle button pans. Touch: one finger moves the view, two zoom.
-  - Keys: Del, Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y, Ctrl+C / X / V, Ctrl+D (duplicate), Ctrl+A, arrows (Shift for bigger steps), Enter or just typing to write in the selected element, Esc.
+  - Mouse: drag on the empty board to select, the wheel moves the view, Ctrl + wheel zooms, Space + drag or the middle or right button pans. Touch: one finger moves the view, two zoom.
+  - Right-click (the Menu key or Shift+F10, or a finger held still) opens a menu for what is under it: copy, copy and paste style (colour and text size), paste at that spot, duplicate, delete, layer (to front, forward, backward, to back), align (one element within the frame it sits in; several to each other, three or more can be spread evenly), comment, lock, link, and alternative text for a picture. A connector's menu has its arrow heads and label; the empty board's has paste, a sticky note there, select all and fit everything. Text fields keep the browser's own menu.
+  - A locked element cannot be moved, resized, edited, restyled, restacked or deleted until it is unlocked; it can still be selected, copied (the copy is not locked) and commented on. A link (http or https only) and a comment show as small marks on the element: the link opens in a new tab, the comment opens for reading and editing.
+  - Keys: Del, Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y, Ctrl+C / X / V, Ctrl+D (duplicate), Ctrl+A, arrows (Shift for bigger steps), Enter or just typing to write in the selected element, Esc. Also Ctrl+Alt+C / Ctrl+Alt+V (copy and paste style), Ctrl+] and Ctrl+[ (forward, backward; with Alt all the way), Ctrl+Alt+N (comment), Alt+Shift+L (lock), Ctrl+K (link).
   - Saved as a whole with a revision number. If another tab saved in between, nothing is overwritten: you choose which copy to keep. Work that could not be saved is kept in the browser until it can be.
-  - Limits: 500 elements, 500 connectors, 2,000 characters in one element. A picture deleted from the board stays in `uploads/`, like a replaced cover.
+  - Limits: 500 elements, 500 connectors, 2,000 characters in one element, 1,000 in a comment, 300 in alternative text, 500 in a link. A picture deleted from the board stays in `uploads/`, like a replaced cover.
 - **Home**: words today, day streak, last 30 days, continue writing.
 - **Diary and money** (on the Notes page, under the notes):
   - Diary calendar: one short line a day, counted per month.
@@ -108,7 +110,8 @@ backend/test/            end-to-end API tests (npm test); fake-ollama.js stands 
 frontend/src/
   lib/                   api client, auth, autosave hook, formatting; board.js is the board's logic and limits
   components/            layout, editor, shared UI
-  components/board/      the board: Board.jsx (loading, saving, the small view), BoardEditor.jsx (full screen), ElementNode.jsx
+  components/board/      the board: Board.jsx (loading, saving, the small view), BoardEditor.jsx (full screen), ElementNode.jsx,
+                         BoardMenu.jsx and menus.js (the right-click menu), BoardPopover.jsx (link, comment, alternative text)
   pages/                 one file per screen
 ```
 

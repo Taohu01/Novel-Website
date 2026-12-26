@@ -3,7 +3,7 @@
 // Elements are listed back to front; nothing here changes an object in place.
 
 // Keep in step with backend/src/routes/board.js.
-export const LIMITS = { elements: 500, connectors: 500, text: 2000, label: 120, totalText: 200_000, coord: 50_000, minSize: 16, maxSize: 4000 }
+export const LIMITS = { elements: 500, connectors: 500, text: 2000, label: 120, totalText: 200_000, coord: 50_000, minSize: 16, maxSize: 4000, link: 500, alt: 300, comment: 1000 }
 export const TYPES = ['sticky', 'text', 'shape', 'frame', 'image']
 export const SHAPES = ['rect', 'round', 'ellipse', 'diamond']
 export const COLORS = ['butter', 'peach', 'rose', 'mint', 'sky', 'lilac', 'sand', 'paper']
@@ -17,6 +17,9 @@ export const PICTURE_BYTES = 5 * 1024 * 1024
 export const EMPTY_BOARD = { elements: [], connectors: [] }
 export const MIN_SIZE = 40
 export const hasText = (type) => type !== 'image'
+// Colour is for everything but pictures and plain text; text size for everything but pictures and frames.
+export const tinted = (type) => type !== 'image' && type !== 'text'
+export const worded = (type) => type !== 'image' && type !== 'frame'
 export const ELEMENT_NAME = { sticky: 'Sticky note', text: 'Text', shape: 'Shape', frame: 'Frame', image: 'Picture' }
 
 const NEW = {
@@ -52,7 +55,8 @@ export function pictureSize(width, height, max = 360) {
   return { w: Math.max(MIN_SIZE, Math.round(width * scale)), h: Math.max(MIN_SIZE, Math.round(height * scale)) }
 }
 
-const textTotal = (elements) => elements.reduce((sum, e) => sum + e.text.length, 0)
+// A comment and a picture's alternative text count towards the board's text, like what is written on an element.
+const textTotal = (elements) => elements.reduce((sum, e) => sum + e.text.length + (e.comment?.length ?? 0) + (e.alt?.length ?? 0), 0)
 
 // How much more the board can take before the server would refuse it.
 export function room(doc) {
@@ -73,10 +77,11 @@ export function add(doc, elements, connectors = []) {
 }
 
 // Copies with fresh ids, moved by (dx, dy). Only connectors with both ends among the copies come along.
+// A copy of a locked element is not locked.
 export function copies(elements, connectors, dx = 0, dy = 0) {
   const ids = new Map(elements.map((e) => [e.id, newId()]))
   return {
-    elements: elements.map((e) => fit({ ...e, id: ids.get(e.id), x: e.x + dx, y: e.y + dy })),
+    elements: elements.map(({ locked: _locked, ...e }) => fit({ ...e, id: ids.get(e.id), x: e.x + dx, y: e.y + dy })),
     connectors: connectors
       .filter((c) => ids.has(c.from) && ids.has(c.to))
       .map((c) => ({ ...c, id: newId(), from: ids.get(c.from), to: ids.get(c.to) })),
@@ -91,40 +96,117 @@ export function pick(doc, ids) {
   }
 }
 
+// A locked element stays as it is and where it is: nothing below moves, changes, restacks or removes it.
+// It can still be selected, copied, commented on and unlocked (mark).
+
 // Removing an element removes the connectors attached to it.
 export function remove(doc, elementIds, connectorIds = new Set()) {
+  const gone = new Set(doc.elements.filter((e) => elementIds.has(e.id) && !e.locked).map((e) => e.id))
   return {
-    elements: doc.elements.filter((e) => !elementIds.has(e.id)),
-    connectors: doc.connectors.filter((c) => !connectorIds.has(c.id) && !elementIds.has(c.from) && !elementIds.has(c.to)),
+    elements: doc.elements.filter((e) => !gone.has(e.id)),
+    connectors: doc.connectors.filter((c) => !connectorIds.has(c.id) && !gone.has(c.from) && !gone.has(c.to)),
   }
 }
 
+// `to` is 'front' or 'back' (all the way), 'forward' or 'backward' (one step). Frames lie under
+// everything else, so a step is past the nearest element of the same kind.
 export function restack(doc, ids, to) {
-  const chosen = doc.elements.filter((e) => ids.has(e.id))
-  const rest = doc.elements.filter((e) => !ids.has(e.id))
-  return { ...doc, elements: to === 'front' ? [...rest, ...chosen] : [...chosen, ...rest] }
+  const chosen = (e) => ids.has(e.id) && !e.locked
+  if (to === 'front' || to === 'back') {
+    const picked = doc.elements.filter(chosen)
+    const rest = doc.elements.filter((e) => !chosen(e))
+    return { ...doc, elements: to === 'front' ? [...rest, ...picked] : [...picked, ...rest] }
+  }
+  const list = to === 'forward' ? doc.elements.toReversed() : [...doc.elements]
+  for (let i = 1; i < list.length; i++) {
+    if (!chosen(list[i])) continue
+    let j = i - 1
+    while (j >= 0 && (list[j].type === 'frame') !== (list[i].type === 'frame')) j--
+    if (j >= 0 && !chosen(list[j])) list.splice(j, 0, ...list.splice(i, 1))
+  }
+  return { ...doc, elements: to === 'forward' ? list.reverse() : list }
 }
 
 export function patchElements(doc, ids, patch) {
-  return { ...doc, elements: doc.elements.map((e) => (ids.has(e.id) ? fit({ ...e, ...patch }) : e)) }
+  return { ...doc, elements: doc.elements.map((e) => (ids.has(e.id) && !e.locked ? fit({ ...e, ...patch }) : e)) }
+}
+
+// The look of one element, to give to others: only what each kind has.
+export function styleOf(el) {
+  return { ...(tinted(el.type) ? { color: el.color } : {}), ...(worded(el.type) ? { size: el.size } : {}) }
+}
+
+export function applyStyle(doc, ids, style) {
+  const elements = doc.elements.map((e) => {
+    if (!ids.has(e.id) || e.locked) return e
+    const color = style.color && tinted(e.type) ? style.color : e.color
+    const size = style.size && worded(e.type) ? style.size : e.size
+    return color === e.color && size === e.size ? e : { ...e, color, size }
+  })
+  return elements.some((e, i) => e !== doc.elements[i]) ? { ...doc, elements } : doc
+}
+
+// ---------- Lock, link, comment and alternative text ----------
+// Each is stored only while it holds something, so a board that has none is saved exactly as before.
+
+// What was typed as a link, as a whole http(s) address: '' for nothing, null when it cannot be one.
+// "example.com" gets https:// in front; any other scheme (javascript:, data:, mailto:) is refused.
+export function readLink(typed) {
+  const value = String(typed ?? '').trim()
+  if (!value) return ''
+  const whole = /^https?:\/\//i.test(value)
+  if (!whole && /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(value)) return null
+  const url = parseUrl(whole ? value : `https://${value}`)
+  if (!url || url.username || url.password || (!whole && !url.hostname.includes('.') && url.hostname !== 'localhost')) return null
+  return isLink(url.href) ? url.href : null
+}
+
+function parseUrl(value) {
+  try {
+    return new URL(value)
+  } catch {
+    return null
+  }
+}
+
+// What may be put in an href: checked again wherever a link is drawn or pasted in.
+export function isLink(value) {
+  if (typeof value !== 'string' || value.length > LIMITS.link || !/^https?:\/\//i.test(value)) return false
+  const url = parseUrl(value)
+  return Boolean(url) && !url.username && !url.password
+}
+
+// Sets or clears (with '' or false) 'locked', 'link', 'comment' or 'alt' on the chosen elements.
+export function mark(doc, ids, key, value) {
+  const elements = doc.elements.map((e) => {
+    if (!ids.has(e.id) || (e[key] ?? '') === (value || '')) return e
+    if ((e.locked && key !== 'locked' && key !== 'comment') || (key === 'alt' && e.type !== 'image')) return e
+    const { [key]: _was, ...rest } = e
+    return value ? { ...rest, [key]: value } : rest
+  })
+  return elements.some((e, i) => e !== doc.elements[i]) ? { ...doc, elements } : doc
 }
 
 export function patchConnectors(doc, ids, patch) {
   return { ...doc, connectors: doc.connectors.map((c) => (ids.has(c.id) ? { ...c, ...patch } : c)) }
 }
 
+const holds = (frame, e) => {
+  const cx = e.x + e.w / 2
+  const cy = e.y + e.h / 2
+  return cx >= frame.x && cx <= frame.x + frame.w && cy >= frame.y && cy <= frame.y + frame.h
+}
+
 // What a moving frame takes with it: every element whose middle lies inside it, and so on
 // through frames inside frames. Elements that are moving anyway are left out.
 export function carried(elements, movingIds) {
   const found = new Set()
-  let frames = elements.filter((e) => e.type === 'frame' && movingIds.has(e.id))
+  let frames = elements.filter((e) => e.type === 'frame' && movingIds.has(e.id) && !e.locked)
   while (frames.length) {
     const next = []
     for (const e of elements) {
-      if (movingIds.has(e.id) || found.has(e.id)) continue
-      const cx = e.x + e.w / 2
-      const cy = e.y + e.h / 2
-      if (frames.some((f) => cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h)) {
+      if (e.locked || movingIds.has(e.id) || found.has(e.id)) continue
+      if (frames.some((f) => holds(f, e))) {
         found.add(e.id)
         if (e.type === 'frame') next.push(e)
       }
@@ -138,7 +220,7 @@ export function carried(elements, movingIds) {
 export function move(doc, positions, alongIds = new Set()) {
   let by = null
   if (alongIds.size) {
-    const frame = doc.elements.find((e) => e.type === 'frame' && positions.has(e.id))
+    const frame = doc.elements.find((e) => e.type === 'frame' && positions.has(e.id) && !e.locked)
     if (frame) {
       const to = fit({ ...frame, ...positions.get(frame.id) })
       by = { x: to.x - frame.x, y: to.y - frame.y }
@@ -147,6 +229,7 @@ export function move(doc, positions, alongIds = new Set()) {
   return {
     ...doc,
     elements: doc.elements.map((e) => {
+      if (e.locked) return e
       if (positions.has(e.id)) return fit({ ...e, ...positions.get(e.id) })
       if (by && alongIds.has(e.id)) return fit({ ...e, x: e.x + by.x, y: e.y + by.y })
       return e
@@ -164,6 +247,58 @@ export function bounds(elements) {
   const x = Math.min(...elements.map((e) => e.x))
   const y = Math.min(...elements.map((e) => e.y))
   return { x, y, w: Math.max(...elements.map((e) => e.x + e.w)) - x, h: Math.max(...elements.map((e) => e.y + e.h)) - y }
+}
+
+// The frame an element sits in: the topmost one that holds its middle.
+export function frameAround(elements, el) {
+  return elements.findLast((f) => f.type === 'frame' && f.id !== el.id && holds(f, el)) ?? null
+}
+
+// Lines the chosen elements up. One element is placed within the frame it sits in (the board has no
+// page); several within the box around them all. `how` is left, centre, right, top, middle or bottom,
+// or 'across' / 'down' to space three or more evenly between the outer two.
+// A frame takes what it carries with it, as in move().
+export function align(doc, ids, how) {
+  const chosen = doc.elements.filter((e) => ids.has(e.id))
+  const box = chosen.length === 1 ? frameAround(doc.elements, chosen[0]) : bounds(chosen)
+  if (!box) return doc
+  const to = new Map()
+  if (how === 'across' || how === 'down') {
+    if (chosen.length < 3) return doc
+    const [at, len] = how === 'across' ? ['x', 'w'] : ['y', 'h']
+    const row = chosen.toSorted((a, b) => a[at] + a[len] / 2 - (b[at] + b[len] / 2))
+    const gap = (box[len] - row.reduce((sum, e) => sum + e[len], 0)) / (row.length - 1)
+    let next = box[at]
+    for (const e of row) {
+      to.set(e.id, { [at]: next })
+      next += e[len] + gap
+    }
+  } else {
+    for (const e of chosen) {
+      const places = {
+        left: { x: box.x },
+        centre: { x: box.x + (box.w - e.w) / 2 },
+        right: { x: box.x + box.w - e.w },
+        top: { y: box.y },
+        middle: { y: box.y + (box.h - e.h) / 2 },
+        bottom: { y: box.y + box.h - e.h },
+      }
+      to.set(e.id, places[how])
+    }
+  }
+  const by = new Map() // how far each element goes
+  for (const e of chosen) {
+    if (e.locked) continue
+    const next = fit({ ...e, ...to.get(e.id) })
+    by.set(e.id, { x: next.x - e.x, y: next.y - e.y })
+  }
+  for (const frame of chosen) {
+    if (frame.type !== 'frame' || !by.has(frame.id)) continue
+    const others = doc.elements.filter((e) => e === frame || !ids.has(e.id))
+    for (const id of carried(others, new Set([frame.id]))) if (!by.has(id)) by.set(id, by.get(frame.id))
+  }
+  if ([...by.values()].every((d) => !d.x && !d.y)) return doc
+  return { ...doc, elements: doc.elements.map((e) => (by.has(e.id) ? fit({ ...e, x: e.x + by.get(e.id).x, y: e.y + by.get(e.id).y }) : e)) }
 }
 
 // The pan and zoom that show all of `elements` in a box of the given size, never larger than life.
@@ -189,7 +324,19 @@ export function createConnector(from, to, sides) {
 // Pictures may only come from this app's own uploads (the server checks the exact address).
 const ownPicture = (url) => typeof url === 'string' && (url.startsWith('/api/uploads/') || url.startsWith('https://res.cloudinary.com/'))
 
+// What is copied travels on the clipboard as ordinary HTML (the words, for other programs) with the
+// elements in an attribute: that survives both Ctrl+C and the browser's clipboard for menus.
+export const COPIED_ATTR = 'data-kafe-board'
+const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+export const copiedText = (picked) =>
+  picked.elements
+    .map((e) => e.text)
+    .filter(Boolean)
+    .join('\n')
+export const copiedHtml = (picked) => `<div ${COPIED_ATTR}="${escapeHtml(JSON.stringify(picked))}">${escapeHtml(copiedText(picked)).replace(/\n/g, '<br>')}</div>`
+
 // What was copied arrives as text from the clipboard, so it is read as carefully as anything typed in.
+// A copy is never locked; a link, comment or alternative text that does not pass is left behind.
 export function readCopied(json) {
   let data
   try {
@@ -213,8 +360,23 @@ export function readCopied(json) {
         (e.type !== 'shape' || SHAPES.includes(e.shape)) &&
         (e.type !== 'image' || ownPicture(e.url)),
     )
-    .map(({ id, type, x, y, w, h, text, color, size, shape, url }) =>
-      fit({ id, type, x, y, w, h, text, color, size, ...(type === 'shape' ? { shape } : {}), ...(type === 'image' ? { url } : {}) }),
+    .map(({ id, type, x, y, w, h, text, color, size, shape, url, link, comment, alt }) =>
+      fit({
+        id,
+        type,
+        x,
+        y,
+        w,
+        h,
+        text,
+        color,
+        size,
+        ...(type === 'shape' ? { shape } : {}),
+        ...(type === 'image' ? { url } : {}),
+        ...(isLink(link) ? { link } : {}),
+        ...(words(comment, LIMITS.comment) ? { comment } : {}),
+        ...(type === 'image' && words(alt, LIMITS.alt) ? { alt } : {}),
+      }),
     )
   const ids = new Set(elements.map((e) => e.id))
   const connectors = data.connectors
@@ -233,6 +395,8 @@ export function readCopied(json) {
     .map(({ from, to, fromSide, toSide, arrow, label }) => ({ id: newId(), from, to, fromSide, toSide, arrow, label }))
   return elements.length ? { elements, connectors } : null
 }
+
+const words = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max
 
 // ---------- Undo history ----------
 // `doc` is the last recorded state; `past` and `future` are the states around it.

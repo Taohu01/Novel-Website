@@ -8,6 +8,7 @@ export const nodeTypes = { el: ElementNode }
 
 // Frames lie under everything else; within each group the order on the board is the order in the list.
 export function toNode(el, index, { selected = false, editing = false, solo = false } = {}) {
+  const name = (el.type === 'image' ? el.alt : el.text) || ''
   return {
     id: el.id,
     type: 'el',
@@ -16,9 +17,9 @@ export function toNode(el, index, { selected = false, editing = false, solo = fa
     height: el.h,
     zIndex: el.type === 'frame' ? index : index + LIMITS.elements,
     selected,
-    draggable: !editing,
+    draggable: !editing && !el.locked,
     data: { el, editing, solo },
-    ariaLabel: el.text ? `${ELEMENT_NAME[el.type]}: ${el.text.slice(0, 80)}` : ELEMENT_NAME[el.type],
+    ariaLabel: `${ELEMENT_NAME[el.type]}${name && `: ${name.slice(0, 80)}`}${el.locked ? ', locked' : ''}`,
     // A frame is only held by its title and its edge (board.css), so what lies inside it can be clicked.
     ...(el.type === 'frame' ? { style: { pointerEvents: 'none' } } : {}),
   }

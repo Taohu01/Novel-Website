@@ -6,7 +6,7 @@ import { HttpError, oneOf, text } from '../lib/validate.js'
 const router = Router()
 
 // Keep in step with frontend/src/lib/board.js.
-const LIMITS = { elements: 500, connectors: 500, text: 2000, label: 120, totalText: 200_000, coord: 50_000, minSize: 16, maxSize: 4000 }
+const LIMITS = { elements: 500, connectors: 500, text: 2000, label: 120, totalText: 200_000, coord: 50_000, minSize: 16, maxSize: 4000, link: 500, alt: 300, comment: 1000 }
 const TYPES = ['sticky', 'text', 'shape', 'frame', 'image']
 const SHAPES = ['rect', 'round', 'ellipse', 'diamond']
 const COLORS = ['butter', 'peach', 'rose', 'mint', 'sky', 'lilac', 'sand', 'paper']
@@ -42,6 +42,25 @@ function list(value, field, max) {
 
 const required = (value, options, field) => oneOf(value ?? null, options, field)
 
+// Lock, link, comment and alternative text are optional: an empty one is simply not stored.
+function locked(value) {
+  if (value !== undefined && value !== null && typeof value !== 'boolean') throw new HttpError(400, 'Locked must be true or left out.')
+  return value === true
+}
+
+// A link is opened by whoever presses it, so it can only be an ordinary web address.
+function link(value) {
+  if (value === undefined || value === null || value === '') return ''
+  let url = null
+  try {
+    if (typeof value === 'string' && value.length <= LIMITS.link && /^https?:\/\//i.test(value)) url = new URL(value)
+  } catch {
+    // not an address
+  }
+  if (!url || url.username || url.password) throw new HttpError(400, `A link must be an http or https address of at most ${LIMITS.link} characters.`)
+  return value
+}
+
 function parseBoard(body) {
   const ids = new Set()
   function id(value) {
@@ -55,7 +74,10 @@ function parseBoard(body) {
   const elements = list(body?.elements, 'Elements', LIMITS.elements).map((e) => {
     const type = required(e.type, TYPES, 'Type')
     const words = type === 'image' ? '' : text(e.text ?? '', { field: 'Text', max: LIMITS.text, trim: false })
-    total += words.length
+    const comment = text(e.comment ?? '', { field: 'Comment', max: LIMITS.comment, trim: false })
+    const alt = type === 'image' ? text(e.alt ?? '', { field: 'Alternative text', max: LIMITS.alt, trim: false }) : ''
+    const address = link(e.link)
+    total += words.length + comment.length + alt.length
     return {
       id: id(e.id),
       type,
@@ -68,6 +90,10 @@ function parseBoard(body) {
       size: required(e.size, SIZES, 'Text size'),
       ...(type === 'shape' ? { shape: required(e.shape, SHAPES, 'Shape') } : {}),
       ...(type === 'image' ? { url: pictureUrl(e.url) } : {}),
+      ...(locked(e.locked) ? { locked: true } : {}),
+      ...(address ? { link: address } : {}),
+      ...(comment ? { comment } : {}),
+      ...(alt ? { alt } : {}),
     }
   })
   if (total > LIMITS.totalText) throw new HttpError(400, `The board holds too much text (max ${LIMITS.totalText} characters).`)

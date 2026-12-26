@@ -8,9 +8,9 @@ import {
   Frame,
   ImagePlus,
   LoaderCircle,
+  LockOpen,
   Minimize2,
   Minus,
-  MoveRight,
   Plus,
   RectangleHorizontal,
   Redo2,
@@ -29,9 +29,14 @@ import { flushSync } from 'react-dom'
 import { api } from '../../lib/api'
 import {
   add,
+  align,
+  applyStyle,
   bounds,
   carried,
   COLORS,
+  COPIED_ATTR,
+  copiedHtml,
+  copiedText,
   copies,
   createConnector,
   createElement,
@@ -39,6 +44,7 @@ import {
   fits,
   hasText,
   LIMITS,
+  mark,
   move,
   nudge,
   patchConnectors,
@@ -51,21 +57,28 @@ import {
   remove,
   restack,
   room,
+  styleOf,
+  tinted,
   viewFor,
+  worded,
 } from '../../lib/board'
 import SaveStatus from '../SaveStatus'
+import BoardMenu from './BoardMenu'
+import BoardPopover from './BoardPopover'
 import { BoardContext } from './context'
+import { ARROW_CHOICES, boardMenu, connectorMenu, elementMenu } from './menus'
 import { editorNode, nodeTypes, toEdge } from './nodes'
 
 // The board over the whole screen: every tool, shortcut and gesture lives here.
-// Mouse: drag on empty board selects, the wheel moves the view, Ctrl + wheel zooms. Touch: one finger moves the view, two zoom.
+// Mouse: drag on empty board selects, the wheel moves the view, Ctrl + wheel zooms, the right button opens the menu
+// (or drags the view). Touch: one finger moves the view, two zoom, a finger held still opens the menu.
 
 const MARGIN = 72 // kept clear around the board when everything is fitted on screen
 const EXTENT = [
   [-LIMITS.coord, -LIMITS.coord],
   [LIMITS.coord, LIMITS.coord],
 ]
-const COPIED = 'application/x-kafe-board'
+const HOLD = 500 // how long a finger rests on the board before the menu opens
 const FULL = `The board is full (${LIMITS.elements} elements, ${LIMITS.connectors} connectors at most). Remove something first.`
 const NONE = { els: new Set(), cons: new Set() }
 
@@ -79,11 +92,6 @@ const TOOLS = [
   { key: 'frame', label: 'Frame', icon: Frame, make: { type: 'frame' } },
 ]
 const SIZE_NAME = { s: 'small', m: 'medium', l: 'large' }
-const ARROW_CHOICES = [
-  { value: 'none', label: 'No arrow head', icon: Minus },
-  { value: 'end', label: 'Arrow at the end', icon: MoveRight },
-  { value: 'both', label: 'Arrows at both ends', icon: Spline },
-]
 
 function readView(key) {
   try {
@@ -155,17 +163,18 @@ function Rule() {
 
 // The row of choices for whatever is selected.
 function SelectionBar({ els, cons, labelRef, on }) {
-  const tinted = els.filter((e) => e.type !== 'image' && e.type !== 'text')
-  const worded = els.filter((e) => e.type !== 'image' && e.type !== 'frame')
+  const free = els.filter((e) => !e.locked) // what is locked keeps its look and its place
+  const coloured = free.filter((e) => tinted(e.type))
+  const sized = free.filter((e) => worded(e.type))
   const one = (list, key) => (list.every((x) => x[key] === list[0][key]) ? list[0][key] : null)
-  const color = tinted.length ? one(tinted, 'color') : null
-  const size = worded.length ? one(worded, 'size') : null
+  const color = coloured.length ? one(coloured, 'color') : null
+  const size = sized.length ? one(sized, 'size') : null
   const linesOnly = els.length === 0
   const arrow = linesOnly ? one(cons, 'arrow') : null
 
   return (
     <div role="toolbar" aria-label="Selection" className="board-panel board-selection rise-in absolute top-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center overflow-x-auto p-1">
-      {tinted.length > 0 && (
+      {coloured.length > 0 && (
         <>
           {COLORS.map((c) => (
             <button key={c} type="button" data-color={c} onClick={() => on.color(c)} aria-pressed={color === c} aria-label={`Colour: ${c}`} title={c} className="board-swatch" />
@@ -173,7 +182,7 @@ function SelectionBar({ els, cons, labelRef, on }) {
           <Rule />
         </>
       )}
-      {worded.length > 0 && (
+      {sized.length > 0 && (
         <>
           {['s', 'm', 'l'].map((s, i) => (
             <button key={s} type="button" onClick={() => on.size(s)} aria-pressed={size === s} aria-label={`Text size: ${SIZE_NAME[s]}`} title={`Text: ${SIZE_NAME[s]}`} className="board-tool">
@@ -187,12 +196,16 @@ function SelectionBar({ els, cons, labelRef, on }) {
       )}
       {els.length > 0 && (
         <>
-          <button type="button" onClick={() => on.stack('front')} className="board-tool" aria-label="Bring to front" title="Bring to front">
-            <BringToFront size={18} />
-          </button>
-          <button type="button" onClick={() => on.stack('back')} className="board-tool" aria-label="Send to back" title="Send to back">
-            <SendToBack size={18} />
-          </button>
+          {free.length > 0 && (
+            <>
+              <button type="button" onClick={() => on.stack('front')} className="board-tool" aria-label="Bring to front" title="Bring to front">
+                <BringToFront size={18} />
+              </button>
+              <button type="button" onClick={() => on.stack('back')} className="board-tool" aria-label="Send to back" title="Send to back">
+                <SendToBack size={18} />
+              </button>
+            </>
+          )}
           {els.length === 2 && (
             <button type="button" onClick={on.connect} className="board-tool" aria-label="Connect these two" title="Connect these two">
               <Spline size={18} />
@@ -201,6 +214,11 @@ function SelectionBar({ els, cons, labelRef, on }) {
           <button type="button" onClick={on.duplicate} className="board-tool" aria-label="Duplicate" title="Duplicate (Ctrl+D)">
             <Copy size={18} />
           </button>
+          {free.length < els.length && (
+            <button type="button" onClick={on.unlock} className="board-tool" aria-label="Unlock" title="Unlock (Alt+Shift+L)">
+              <LockOpen size={18} />
+            </button>
+          )}
         </>
       )}
       {linesOnly && (
@@ -226,7 +244,7 @@ function SelectionBar({ els, cons, labelRef, on }) {
         </>
       )}
       <Rule />
-      <button type="button" onClick={on.remove} className="board-tool hover:text-danger" aria-label="Delete" title="Delete (Del)">
+      <button type="button" onClick={on.remove} disabled={!free.length && !cons.length} className="board-tool hover:text-danger" aria-label="Delete" title="Delete (Del)">
         <Trash2 size={18} />
       </button>
     </div>
@@ -242,6 +260,17 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
   const labelField = useRef(null)
   const carry = useRef(null) // what the frames being dragged take along
   const pastes = useRef(0)
+  const shelf = useRef(null) // what was last copied here, for when the browser will not show its clipboard
+  const reading = useRef(false)
+  const press = useRef(null) // the right button, or a finger, that went down and has not moved: { x, y, target, timer }
+  const pressedAt = useRef(0)
+  const held = useRef(null) // where a resting finger opened the menu
+  const lifted = useRef(0) // …and when it came up again
+  const back = useRef(null) // what had the focus before the menu opened
+  const menus = useRef(0)
+  const [menu, setMenu] = useState(null) // the right-click menu: { key, x, y, keyboard, label, items, closing: 'picked' | 'left' }
+  const [note, setNote] = useState(null) // the box for a link, comment or alternative text: { kind, id, value, max, rect }
+  const [style, setStyle] = useState(null) // the look taken by "Copy style"
   const [sel, setSel] = useState(NONE)
   const [editingId, setEditingId] = useState(null)
   const [tool, setTool] = useState(null) // the element waiting to be placed
@@ -255,9 +284,9 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
   const solo = selEls.length === 1 && selCons.length === 0
 
   // Event listeners outlive a render; they read the latest state from here.
-  const now = useRef({ doc, sel, selEls, tool })
+  const now = useRef({ doc, sel, selEls, tool, style, menu })
   useEffect(() => {
-    now.current = { doc, sel, selEls, tool }
+    now.current = { doc, sel, selEls, tool, style, menu }
   })
 
   const select = useCallback((els = [], cons = []) => setSel({ els: new Set(els), cons: new Set(cons) }), [])
@@ -292,7 +321,7 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
   const startEdit = useCallback(
     (id) => {
       const el = now.current.doc.elements.find((e) => e.id === id)
-      if (!el || !hasText(el.type)) return
+      if (!el || !hasText(el.type) || el.locked) return
       select([id])
       setEditingId(id)
     },
@@ -314,7 +343,7 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
     const { sel } = now.current
     if (!sel.els.size && !sel.cons.size) return
     edit((d) => remove(d, sel.els, sel.cons), true)
-    select()
+    select(now.current.selEls.filter((e) => e.locked).map((e) => e.id)) // what is locked stays, and stays selected
   }
 
   function duplicate() {
@@ -322,6 +351,37 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
     if (!picked.elements.length) return
     const made = copies(picked.elements, picked.connectors, 24, 24)
     addAll(made.elements, made.connectors)
+  }
+
+  function copyStyle() {
+    const { selEls } = now.current
+    if (selEls.length === 1 && selEls[0].type !== 'image') setStyle(styleOf(selEls[0]))
+  }
+
+  function pasteStyle() {
+    const { sel, style } = now.current
+    if (style && sel.els.size) edit((d) => applyStyle(d, sel.els, style), true)
+  }
+
+  function stack(to) {
+    const { sel } = now.current
+    if (sel.els.size) edit((d) => restack(d, sel.els, to), true)
+  }
+
+  function toggleLock() {
+    const { sel, selEls } = now.current
+    if (!selEls.length) return
+    const lock = !selEls.every((e) => e.locked)
+    setEditingId(null)
+    edit((d) => mark(d, sel.els, 'locked', lock), true)
+  }
+
+  function selectAll() {
+    const { doc } = now.current
+    select(
+      doc.elements.map((e) => e.id),
+      doc.connectors.map((c) => c.id),
+    )
   }
 
   function connectTwo() {
@@ -359,6 +419,33 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
     }
   }
 
+  // The box for an element's link, comment or alternative text (BoardPopover). A comment's mark on the element opens it too.
+  const nodeOf = (id) => screen.current.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)
+  const openNote = useCallback(
+    (id, kind) => {
+      const { doc } = now.current
+      const el = doc.elements.find((e) => e.id === id)
+      const node = nodeOf(id)
+      if (!el || !node || (el.locked && kind !== 'comment') || (kind === 'alt' && el.type !== 'image')) return
+      const had = el[kind] ?? ''
+      // A comment and alternative text count towards the text the whole board may hold.
+      const max = kind === 'link' ? LIMITS.link : Math.min(LIMITS[kind], had.length + Math.max(0, room(doc).text))
+      select([id])
+      setEditingId(null)
+      setNote({ kind, id, value: had, max, rect: node.getBoundingClientRect() })
+    },
+    [select],
+  )
+  const noteOn = (kind) => now.current.selEls.length === 1 && openNote(now.current.selEls[0].id, kind)
+  function closeNote(refocus = true) {
+    if (refocus) (nodeOf(note.id) ?? screen.current).focus({ preventScroll: true })
+    setNote(null)
+  }
+  function saveNote(value) {
+    edit((d) => mark(d, new Set([note.id]), note.kind, value), true)
+    closeNote()
+  }
+
   // What the elements themselves call (BoardParts). Stable, so a change to the board does not draw every element again.
   const forElements = useMemo(
     () => ({
@@ -374,8 +461,9 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
         commit()
       },
       commit,
+      note: openNote,
     }),
-    [edit, commit],
+    [edit, commit, openNote],
   )
 
   function onNodesChange(changes) {
@@ -393,7 +481,7 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
     edit((d) => {
       const moved = positions.size ? move(d, positions, along) : d
       if (!sizes.size) return moved
-      return { ...moved, elements: moved.elements.map((e) => (sizes.has(e.id) ? fit({ ...e, w: sizes.get(e.id).width, h: sizes.get(e.id).height }) : e)) }
+      return { ...moved, elements: moved.elements.map((e) => (sizes.has(e.id) && !e.locked ? fit({ ...e, w: sizes.get(e.id).width, h: sizes.get(e.id).height }) : e)) }
     })
   }
 
@@ -408,42 +496,195 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
     if (from && to && from !== to) addAll([], [createConnector(from, to, { fromSide: sourceHandle, toSide: targetHandle })])
   }
 
+  // Ctrl+C and Ctrl+X. The words go as plain text for other programs, the elements inside ordinary HTML (lib/board.js).
   function copy(event, cut) {
     const picked = pick(now.current.doc, now.current.sel.els)
     if (!picked.elements.length) return
-    event.clipboardData.setData(
-      'text/plain',
-      picked.elements
-        .map((e) => e.text)
-        .filter(Boolean)
-        .join('\n'),
-    )
-    event.clipboardData.setData(COPIED, JSON.stringify(picked))
+    event.clipboardData.setData('text/plain', copiedText(picked))
+    event.clipboardData.setData('text/html', copiedHtml(picked))
     event.preventDefault()
+    shelf.current = picked
     pastes.current = 0
     if (cut) removeSelected()
+  }
+
+  // From the menu there is no copy event: the clipboard is written to directly, or else the event is asked for.
+  async function copyFromMenu() {
+    const picked = pick(now.current.doc, now.current.sel.els)
+    if (!picked.elements.length) return
+    const blob = (text, type) => new Blob([text], { type })
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': blob(copiedHtml(picked), 'text/html'), 'text/plain': blob(copiedText(picked), 'text/plain') })])
+    } catch {
+      if (!document.execCommand('copy')) setMessage('The browser did not allow copying. Paste still works on this board; press Ctrl+C to copy for other programs.')
+    }
+    shelf.current = picked
+    pastes.current = 0
+  }
+
+  // What came off the clipboard: pictures, elements copied from a board, or plain words for a sticky note.
+  // `at` is the place it was asked for. Without one it lands in the middle of the view, each paste a step aside.
+  function pasteData({ files, html, text }, at) {
+    const here = at ?? centre()
+    if (files.length) return addPictures(files, here)
+    const step = at ? 0 : 24 * pastes.current
+    const holder = html.includes(COPIED_ATTR) && new DOMParser().parseFromString(html, 'text/html').querySelector(`[${COPIED_ATTR}]`)
+    const copied = holder && readCopied(holder.getAttribute(COPIED_ATTR))
+    if (copied) {
+      const b = bounds(copied.elements)
+      const made = copies(copied.elements, copied.connectors, here.x - (b.x + b.w / 2) + step, here.y - (b.y + b.h / 2) + step)
+      if (addAll(made.elements, made.connectors)) pastes.current += 1
+      return
+    }
+    const words = text.trim().slice(0, LIMITS.text)
+    if (words && addAll([createElement('sticky', { x: here.x + step, y: here.y + step }, { text: words })])) pastes.current += 1
   }
 
   function paste(event) {
     const data = event.clipboardData
     event.preventDefault()
-    const at = centre()
-    if (data.files.length) return addPictures([...data.files], at)
-    const step = 24 * pastes.current
-    const copied = readCopied(data.getData(COPIED))
-    if (copied) {
-      const b = bounds(copied.elements)
-      const made = copies(copied.elements, copied.connectors, at.x - (b.x + b.w / 2) + step, at.y - (b.y + b.h / 2) + step)
-      if (addAll(made.elements, made.connectors)) pastes.current += 1
-      return
+    pasteData({ files: [...data.files], html: data.getData('text/html'), text: data.getData('text/plain') })
+  }
+
+  // From the menu the clipboard has to be asked for, and the browser may refuse. What was last copied on
+  // this board is used then, unless something else may have been copied since (see where the shelf is emptied).
+  async function pasteFromMenu(at) {
+    setMessage('')
+    let got = { files: [], html: '', text: '' }
+    reading.current = true
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const picture = item.types.find((type) => PICTURE_TYPES.includes(type)) ?? item.types.find((type) => type.startsWith('image/'))
+        if (picture) got.files.push(new File([await item.getType(picture)], `picture.${picture.slice(6)}`, { type: picture }))
+        if (item.types.includes('text/html')) got.html = await (await item.getType('text/html')).text()
+        if (item.types.includes('text/plain')) got.text = await (await item.getType('text/plain')).text()
+      }
+    } catch {
+      got = shelf.current && { files: [], html: copiedHtml(shelf.current), text: '' }
     }
-    const text = data.getData('text/plain').trim().slice(0, LIMITS.text)
-    if (text && addAll([createElement('sticky', { x: at.x + step, y: at.y + step }, { text })])) pastes.current += 1
+    reading.current = false
+    if (got) pasteData(got, at)
+    else setMessage('The browser did not let the board read the clipboard. Press Ctrl+V to paste.')
+  }
+
+  // ---------- The right-click menu ----------
+  const closeMenu = useCallback((picked) => {
+    setMenu((m) => (m && !m.closing ? { ...m, closing: picked === true ? 'picked' : 'left' } : m))
+    // The focus goes back to where it was, unless it has already gone somewhere else.
+    if (!screen.current.querySelector('.board-menu-layer')?.contains(document.activeElement)) return
+    const to = back.current?.isConnected && back.current !== document.body ? back.current : screen.current
+    to.focus({ preventScroll: true })
+  }, [])
+  const dropMenu = useCallback(() => setMenu((m) => (m?.closing ? null : m)), [])
+
+  const act = {
+    copy: copyFromMenu,
+    copyStyle,
+    paste: pasteFromMenu,
+    pasteStyle,
+    duplicate,
+    remove: removeSelected,
+    stack,
+    align: (how) => edit((d) => align(d, now.current.sel.els, how), true),
+    note: noteOn,
+    lock: toggleLock,
+    arrow: (arrow) => edit((d) => patchConnectors(d, now.current.sel.cons, { arrow }), true),
+    label: () => requestAnimationFrame(() => labelField.current?.focus()),
+    sticky: (at) => place({ type: 'sticky' }, at ?? centre()),
+    selectAll,
+    fit: () => fitAll(motion ? 200 : 0),
+  }
+
+  // `target` is the element or connector it was opened on. One that is not selected becomes the selection;
+  // one among several selected keeps them all; the empty board clears it. From the keyboard it is for what is selected.
+  function openMenu(x, y, target = {}, keyboard = false) {
+    const { doc, style, menu } = now.current
+    let { sel } = now.current
+    const within = target.el ? sel.els.has(target.el) : target.con ? sel.cons.has(target.con) : keyboard || !(sel.els.size || sel.cons.size)
+    if (!within) {
+      sel = { els: new Set(target.el ? [target.el] : []), cons: new Set(target.con ? [target.con] : []) }
+      setSel(sel)
+    }
+    const els = doc.elements.filter((e) => sel.els.has(e.id))
+    const cons = doc.connectors.filter((c) => sel.cons.has(c.id))
+    const facts = { doc, els, cons, style, act, at: keyboard ? null : rf.screenToFlowPosition({ x, y }) }
+    const [label, items] = els.length ? ['Element', elementMenu(facts)] : cons.length ? ['Connector', connectorMenu(facts)] : ['Board', boardMenu(facts)]
+    if (!menu || menu.closing) back.current = document.activeElement
+    menus.current += 1
+    setMenu({ key: menus.current, x, y, keyboard, label, items })
+  }
+
+  const targetOf = (node) => {
+    const el = node.closest('.react-flow__node')?.dataset.id
+    return el ? { el } : { con: node.closest('.react-flow__edge')?.dataset.id }
+  }
+
+  // The right button also drags the view, so the menu waits for it to come up where it went down.
+  // A finger that rests on the board opens it too; one that moves is panning or dragging something.
+  function onPointerDown(e) {
+    pressedAt.current = performance.now()
+    held.current = null
+    clearTimeout(press.current?.timer)
+    press.current = null
+    const finger = e.pointerType === 'touch'
+    if ((finger ? !e.isPrimary : e.button !== 2) || !e.target.closest('.react-flow') || isTyping(e.target)) return
+    const p = { x: e.clientX, y: e.clientY, target: e.target }
+    if (finger) {
+      p.timer = setTimeout(() => {
+        press.current = null
+        held.current = p
+        openMenu(p.x, p.y, targetOf(p.target))
+      }, HOLD)
+    }
+    press.current = p
+  }
+
+  function onPointerMove(e) {
+    const far = (p, by) => Math.hypot(e.clientX - p.x, e.clientY - p.y) > by
+    if (held.current && now.current.menu && far(held.current, 24)) closeMenu() // the finger went on to pan after all
+    const p = press.current
+    if (!p || !far(p, e.pointerType === 'touch' ? 10 : 4)) return
+    clearTimeout(p.timer)
+    press.current = null
+  }
+
+  function onPointerUp(e) {
+    const p = press.current
+    if (!p) return
+    clearTimeout(p.timer)
+    press.current = null
+    if (e.type === 'pointerup' && e.pointerType !== 'touch') openMenu(p.x, p.y, targetOf(p.target))
+  }
+
+  // A finger lifting from the menu it opened has not clicked the board, nor finished a double-click on it.
+  function swallow(e) {
+    const time = performance.now()
+    if (e.type === 'click' && held.current) {
+      held.current = null
+      lifted.current = time
+    } else if (time - lifted.current > 500) return
+    e.stopPropagation()
+  }
+
+  // The browser's own menu stays for text fields and the toolbars. On the board this is left with the
+  // keyboard (the Menu key, Shift+F10) and Ctrl + click on a Mac: the right button and a finger are dealt with above.
+  function onContextMenu(e) {
+    const on = e.target
+    if (isTyping(on) || (on !== e.currentTarget && !on.closest('.react-flow, .board-menu-layer'))) return
+    e.preventDefault()
+    if (e.button === 2 || held.current || e.nativeEvent.pointerType === 'touch' || on.closest('.board-menu-layer')) return
+    const target = targetOf(on)
+    if (performance.now() - pressedAt.current < 600) return openMenu(e.clientX, e.clientY, target)
+    const id = target.el ?? target.con ?? now.current.selEls[0]?.id ?? [...now.current.sel.cons][0]
+    const box = canvas.current.getBoundingClientRect()
+    const r = (id && canvas.current.querySelector(`[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect()) || box
+    const inside = (n, min, max) => Math.min(Math.max(n, min + 8), max - 8)
+    openMenu(inside(r.left + r.width / 2, box.left, box.right), inside(r.top + r.height / 2, box.top, box.bottom), target, true)
   }
 
   function onKeyDown(event) {
     if (event.defaultPrevented || event.isComposing || isTyping(event.target)) return
-    const { doc, sel, selEls, tool } = now.current
+    const { sel, selEls, tool } = now.current
     const mod = event.ctrlKey || event.metaKey
     // By position on the keyboard, so the shortcuts work while typing Thai.
     const letter = (l) => event.code === `Key${l}` || event.key.toLowerCase() === l.toLowerCase()
@@ -457,12 +698,15 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
       if (event.shiftKey) board.redo()
       else board.undo()
     } else if (mod && letter('Y')) board.redo()
-    else if (mod && letter('A'))
-      select(
-        doc.elements.map((e) => e.id),
-        doc.connectors.map((c) => c.id),
-      )
+    else if (mod && letter('A')) selectAll()
     else if (mod && letter('D')) duplicate()
+    else if (mod && event.altKey && letter('C')) copyStyle()
+    else if (mod && event.altKey && letter('V')) pasteStyle()
+    else if (mod && event.altKey && letter('N')) noteOn('comment')
+    else if (mod && letter('K')) noteOn('link')
+    else if (mod && event.code === 'BracketRight') stack(event.altKey ? 'front' : 'forward')
+    else if (mod && event.code === 'BracketLeft') stack(event.altKey ? 'back' : 'backward')
+    else if (event.altKey && event.shiftKey && !mod && letter('L')) toggleLock()
     else if (mod || event.altKey) return // copy, cut and paste arrive as their own events
     else if (event.key === 'Delete' || event.key === 'Backspace') removeSelected()
     else if (event.key.startsWith('Arrow')) {
@@ -478,7 +722,7 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
       else if (focused && !(sel.els.size === 1 && sel.els.has(focused))) select([focused])
       else if (selEls.length === 1 && hasText(selEls[0].type)) startEdit(selEls[0].id)
       else return
-    } else if (event.key.length === 1 && event.key !== ' ' && selEls.length === 1 && !sel.cons.size && hasText(selEls[0].type)) {
+    } else if (event.key.length === 1 && event.key !== ' ' && selEls.length === 1 && !sel.cons.size && hasText(selEls[0].type) && !selEls[0].locked) {
       // Typing on a selected element starts writing in it. The field takes the focus before the
       // browser delivers the character, so the key that was pressed lands in it (an input method too).
       flushSync(() => startEdit(selEls[0].id))
@@ -495,15 +739,22 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
     const key = (e) => handlers.current.onKeyDown(e)
     const keyUp = (e) => e.key.startsWith('Arrow') && commit()
     const clip = (e) => {
-      if (isTyping(e.target)) return
+      if (isTyping(e.target)) {
+        if (e.type !== 'paste') shelf.current = null // something else is on the clipboard now
+        return
+      }
       if (e.type === 'paste') handlers.current.paste(e)
       else handlers.current.copy(e, e.type === 'cut')
     }
     document.addEventListener('keydown', key)
     document.addEventListener('keyup', keyUp)
     for (const type of ['copy', 'cut', 'paste']) document.addEventListener(type, clip)
+    // …or may be, once another window has been used (asking for the clipboard can itself take the focus for a moment).
+    const elsewhere = () => !reading.current && (shelf.current = null)
+    window.addEventListener('blur', elsewhere)
     screen.current.focus({ preventScroll: true })
     return () => {
+      window.removeEventListener('blur', elsewhere)
       document.removeEventListener('keydown', key)
       document.removeEventListener('keyup', keyUp)
       for (const type of ['copy', 'cut', 'paste']) document.removeEventListener(type, clip)
@@ -521,6 +772,7 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
       tabIndex={-1}
       data-tool={tool ? '' : undefined}
       className="board-editor flex min-h-0 flex-1 flex-col outline-none"
+      onContextMenu={onContextMenu}
       onDragOver={(e) => {
         if (!hasFiles(e)) return
         e.preventDefault()
@@ -560,7 +812,16 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
       </header>
       {trouble && <div className="relative z-10 empty:hidden sm:px-4 sm:pt-3">{trouble}</div>}
 
-      <div ref={canvas} className={`board-canvas ${dropping ? 'is-drop' : ''}`}>
+      <div
+        ref={canvas}
+        className={`board-canvas ${dropping ? 'is-drop' : ''}`}
+        onPointerDownCapture={onPointerDown}
+        onPointerMoveCapture={onPointerMove}
+        onPointerUpCapture={onPointerUp}
+        onPointerCancelCapture={onPointerUp}
+        onClickCapture={swallow}
+        onDoubleClickCapture={swallow}
+      >
         <div role="toolbar" aria-label="Add to the board" aria-orientation="vertical" className="board-panel absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-0.5 p-1 sm:top-1/2 sm:bottom-auto sm:left-3 sm:translate-x-0 sm:-translate-y-1/2 sm:flex-col">
           {TOOLS.map((t) => (
             <button
@@ -605,6 +866,7 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
               arrow: (arrow) => edit((d) => patchConnectors(d, sel.cons, { arrow }), true),
               label: (label) => edit((d) => patchConnectors(d, sel.cons, { label })),
               commit: commit,
+              unlock: () => edit((d) => mark(d, sel.els, 'locked', false), true),
               connect: connectTwo,
               duplicate,
               remove: removeSelected,
@@ -693,9 +955,23 @@ function Editor({ board, status, trouble, viewKey, motion, onClose }) {
           )}
         </div>
         <p className="pointer-events-none absolute right-4 bottom-3 z-[5] hidden text-xs text-muted lg:block">
-          Scroll to move · Ctrl + scroll to zoom · Space + drag to pan
+          Scroll to move · Ctrl + scroll to zoom · Space + drag to pan · Right-click for more
         </p>
       </div>
+
+      {menu && (
+        <BoardMenu
+          key={menu.key}
+          menu={menu}
+          onPick={(item) => {
+            closeMenu(true)
+            item.run()
+          }}
+          onClose={closeMenu}
+          onGone={dropMenu}
+        />
+      )}
+      {note && <BoardPopover key={`${note.kind}:${note.id}`} note={note} onSave={saveNote} onClose={closeNote} />}
     </div>
   )
 }
