@@ -1,6 +1,7 @@
 import { Handle, NodeResizer, Position } from '@xyflow/react'
+import { Link2, Lock, MessageSquare } from 'lucide-react'
 import { memo, useContext, useLayoutEffect, useRef, useState } from 'react'
-import { ELEMENT_NAME, LIMITS, MIN_SIZE, SIDES } from '../../lib/board'
+import { ELEMENT_NAME, isLink, LIMITS, MIN_SIZE, SIDES } from '../../lib/board'
 import { BoardContext } from './context'
 
 // One element on the board, as drawn in the small view on the page and in the full-screen editor.
@@ -53,14 +54,14 @@ function Words({ el, editing, oneLine }) {
   return <span className={`board-words ${el.text ? '' : 'is-hint'}`}>{el.text || HINT[el.type]}</span>
 }
 
-function Picture({ url }) {
+function Picture({ url, alt = '' }) {
   const [missing, setMissing] = useState(false)
   if (missing) return <div className="board-missing">Picture not found</div>
-  return <img src={url} alt="" draggable={false} onError={() => setMissing(true)} />
+  return <img src={url} alt={alt} draggable={false} onError={() => setMissing(true)} />
 }
 
 function Inside({ el, editing }) {
-  if (el.type === 'image') return <Picture url={el.url} />
+  if (el.type === 'image') return <Picture url={el.url} alt={el.alt} />
   if (el.type === 'frame')
     return (
       <>
@@ -90,13 +91,51 @@ function Inside({ el, editing }) {
   )
 }
 
+// The small marks on an element's top edge: locked (shown while it is selected), a comment, a link.
+// In the editor the comment opens and the link is followed; in the small view they are only pictures.
+// The corner grips and connection dots stay on top of them (board.css).
+function Badges({ el, editor }) {
+  const link = isLink(el.link) ? el.link : null
+  if (!el.locked && !el.comment && !link) return null
+  return (
+    <div className="board-badges nodrag nopan">
+      {el.locked && (
+        <span className="board-badge board-lock" role="img" aria-label="Locked" title="Locked">
+          <Lock size={12} />
+        </span>
+      )}
+      {el.comment &&
+        (editor ? (
+          <button type="button" className="board-badge" aria-label="Open the comment" title={el.comment} onClick={() => editor.note(el.id, 'comment')}>
+            <MessageSquare size={12} />
+          </button>
+        ) : (
+          <span className="board-badge">
+            <MessageSquare size={12} />
+          </span>
+        ))}
+      {link &&
+        (editor ? (
+          <a className="board-badge" href={link} target="_blank" rel="noopener noreferrer" draggable={false} aria-label={`Open the link: ${link}`} title={link}>
+            <Link2 size={12} />
+          </a>
+        ) : (
+          <span className="board-badge">
+            <Link2 size={12} />
+          </span>
+        ))}
+    </div>
+  )
+}
+
 export default memo(function ElementNode({ data }) {
   const { el, editing, solo } = data
   const editor = useContext(BoardContext)
   return (
     <div className={`board-el board-${el.type}`} data-color={el.color} data-size={el.size} data-shape={el.shape} data-solo={solo ? '' : undefined}>
       <Inside el={el} editing={Boolean(editor) && editing} />
-      {editor && solo && (
+      <Badges el={el} editor={editor} />
+      {editor && solo && !el.locked && (
         <NodeResizer
           minWidth={MIN_SIZE}
           minHeight={MIN_SIZE}

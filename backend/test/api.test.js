@@ -351,12 +351,36 @@ test('board: round trip, revisions, validation, private per user', async () => {
   assert.equal(await bad(Array.from({ length: 101 }, (_, i) => el('e' + i, { text: 'x'.repeat(2000) }))), 400, 'too much text in all')
   assert.equal(await bad('nope'), 400)
   assert.equal((await put({ rev: 2 })).status, 400)
+  // Lock, link, comment and alternative text.
+  for (const address of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' https://example.com', 'data:text/html,<script>1</script>', 'vbscript:x', 'file:///c:/x', 'example.com', '//example.com', 'https://', 'https://user:pw@example.com/', 'https://example.com/' + 'a'.repeat(500), 5, {}]) {
+    assert.equal(await bad([el('a', { link: address })]), 400, `link ${JSON.stringify(address)}`)
+  }
+  assert.equal(await bad([el('a', { locked: 'yes' })]), 400)
+  assert.equal(await bad([el('a', { locked: 1 })]), 400)
+  assert.equal(await bad([el('a', { comment: 'x'.repeat(1001) })]), 400)
+  assert.equal(await bad([el('a', { comment: 7 })]), 400)
+  assert.equal(await bad([el('a', { type: 'image', url: board.elements[3].url, alt: 'x'.repeat(301) })]), 400)
+  assert.equal(await bad(Array.from({ length: 201 }, (_, i) => el('e' + i, { comment: 'x'.repeat(1000) }))), 400, 'comments count towards the text in all')
   assert.equal((await call('GET', '/board', null, token)).body.rev, 2, 'refused saves change nothing')
 
+  const extras = [
+    el('a', { locked: true, link: 'https://example.com/a?b=1#c', comment: 'ดูอีกที <b>not html</b>', alt: 'ignored: not a picture' }),
+    el('b', { locked: false, link: '', comment: '', alt: '' }),
+    el('p', { type: 'image', url: board.elements[3].url, alt: 'แมวบนโต๊ะ', link: 'HTTP://example.com' }),
+  ]
+  assert.deepEqual((await put({ rev: 2, elements: extras, connectors: [] })).body, { rev: 3 })
+  const kept = (await call('GET', '/board', null, token)).body.elements
+  assert.deepEqual([kept[0].locked, kept[0].link, kept[0].comment, kept[0].alt], [true, 'https://example.com/a?b=1#c', 'ดูอีกที <b>not html</b>', undefined])
+  assert.deepEqual(Object.keys(kept[1]), ['id', 'type', 'x', 'y', 'w', 'h', 'text', 'color', 'size'], 'empty extras are not stored')
+  assert.deepEqual([kept[2].alt, kept[2].link], ['แมวบนโต๊ะ', 'HTTP://example.com'])
+
   // The largest board allowed still fits the JSON body limit (Thai is three bytes a character).
-  const full = Array.from({ length: 500 }, (_, i) => el('e' + i, { text: i < 100 ? 'ก'.repeat(2000) : '' }))
+  const address = 'https://example.com/' + 'ก'.repeat(480)
+  const full = Array.from({ length: 500 }, (_, i) => el('e' + i, { text: i < 50 ? 'ก'.repeat(2000) : '', comment: i < 100 ? 'ก'.repeat(1000) : '', link: address, locked: true }))
   const lines = Array.from({ length: 500 }, (_, i) => line({ id: 'c' + i, from: 'e' + i, to: 'e' + ((i + 1) % 500), label: 'ก'.repeat(120) }))
-  assert.equal((await put({ rev: 2, elements: full, connectors: lines })).status, 200)
+  const largest = { rev: 3, elements: full, connectors: lines }
+  assert.ok(Buffer.byteLength(JSON.stringify(largest)) < 5 * 1024 * 1024 / 2, 'well under the 5 MB body limit')
+  assert.equal((await put(largest)).status, 200)
 })
 
 test('data survives a restart (written to db.json)', async () => {
